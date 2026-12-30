@@ -2,8 +2,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export function PageHeader({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
-    <header className="mb-6 space-y-1">
-      <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
+    <header className="mb-4 space-y-1 md:mb-6">
+      <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{title}</h1>
       {children && <div className="max-w-prose text-muted-foreground">{children}</div>}
     </header>
   );
@@ -28,15 +28,15 @@ export function Message({ title, heading: Heading = "h2", children, action }: {
 
 export function PageLoading() {
   return (
-    <div role="status" aria-label="Loading" className="space-y-6">
-      <Skeleton className="h-9 w-56" />
-      <div className="grid gap-4 md:grid-cols-3">
+    <div role="status" aria-label="Loading" className="space-y-4">
+      <Skeleton className="h-8 w-56" />
+      <div className="grid gap-3 lg:grid-cols-3">
         {[0, 1, 2].map((i) => (
-          <Skeleton key={i} className="h-64 rounded-xl" />
+          <Skeleton key={i} className="h-40 rounded-xl" />
         ))}
       </div>
       {[0, 1, 2, 3].map((i) => (
-        <Skeleton key={i} className="h-28 rounded-xl" />
+        <Skeleton key={i} className="h-16 rounded-xl" />
       ))}
     </div>
   );

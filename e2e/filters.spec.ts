@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import {
-  allHouses, answer, box, card, expectIds, expectSaved, idsIn, open, pinned, property, rankedIds, rankOf, refresh, showFilters, test,
+  allHouses, answer, answerKey, box, card, closest, expectIds, expectSaved, idsIn, isPending, open, openPreview, overview, percent, pinned, preview,
+  property, rankBy, rankedIds, rankOf, refresh, showFilters, test,
 } from "./helpers";
 
 type House = (typeof allHouses)[number];
@@ -21,9 +22,12 @@ async function expectMatches(page: Page, matches: (house: House) => boolean) {
   expect(ids.length, "this filter should match something").toBeGreaterThan(0);
   await expect(page.getByText(`Showing ${ids.length} of 30 houses`)).toBeVisible();
   await expect.poll(async () => (await idsIn(page)).sort()).toEqual([...ids].sort());
-  await expectIds(pinned(page), ids.filter((id) => answer(id).status !== "Pending").slice(0, 3));
-  await expect(pinned(page)).toHaveAccessibleName(/match/);
-  for (const id of ids) await expect(card(page, id).getByText(`Rank ${rankOf(id)}`, { exact: true })).toBeVisible();
+  const featured = ids.filter((id) => !isPending(id)).slice(0, 3);
+  const picks = featured.filter((id) => answer(id).meetsATarget);
+  await expectIds(pinned(page), picks);
+  await expectIds(closest(page), featured.filter((id) => !picks.includes(id)));
+  if (picks.length > 0) await expect(pinned(page)).toHaveAccessibleName(/match/);
+  for (const id of ids) await expect(card(page, id).locator("p").first()).toHaveText(`Rank ${rankOf(id)}`);
 }
 
 const cases: { name: string; choices: Record<string, string>; matches: (house: House) => boolean }[] = [
@@ -72,14 +76,14 @@ test("when only pending houses match, none is pinned and they stay in the list",
 
 test("pending houses stay out of the pinned matches after a settings change", async ({ page }) => {
   await open(page, "/settings");
-  await box(page, "Flip target").fill("25");
+  await box(page, "Minimum flip ROI").fill("25");
   await expectSaved(page);
   await open(page, "/");
   await choose(page, { City: "Atlanta, GA" });
   await expect(page.getByText("Showing 7 of 30 houses")).toBeVisible();
-  const top = await idsIn(pinned(page));
+  const top = [...(await idsIn(pinned(page))), ...(await idsIn(closest(page)))];
   expect(top).toHaveLength(3);
-  expect(top.filter((id) => property(id).status === "Pending")).toEqual([]);
+  expect(top.filter(isPending)).toEqual([]);
 });
 
 test("filters survive a refresh and coming back from a house", async ({ page }) => {
@@ -89,9 +93,10 @@ test("filters survive a refresh and coming back from a house", async ({ page }) 
   await expect(shown).toBeVisible();
   await refresh(page);
   await expect(shown).toBeVisible();
-  await page.getByRole("link", { name: property("P029").address }).click();
+  await openPreview(page, "P029");
+  await preview(page).getByRole("link", { name: "Full analysis" }).click();
   await expect(page).toHaveURL(/\/house\/P029$/);
-  await page.goBack();
+  await page.getByRole("link", { name: "All deals" }).click();
   await expect(shown).toBeVisible();
 });
 
@@ -125,4 +130,71 @@ test("filters changed in quick succession are all kept", async ({ page }) => {
     expect(lost).toEqual([]);
   }
   expect(crashes).toEqual([]);
+});
+
+test.describe("cash available", () => {
+  const cash = async (page: Page, amount: string) => {
+    await showFilters(page);
+    await box(page, "Cash available").fill(amount);
+    await box(page, "Cash available").press("Enter");
+  };
+  /** What the list should be, worked out from the answer key. An option that costs too much counts for nothing. */
+  const expected = (limit: number) => {
+    const fits = (amount: number) => Math.round(amount) <= limit;
+    const options = (a: (typeof answerKey)[number]) => [
+      ...(fits(a.flipCashIn) ? [{ score: a.flipScore, qualifies: a.flipReturn >= 0.1 }] : []),
+      ...(fits(a.rentalCashIn) ? [{ score: a.rentalScore, qualifies: a.rentalReturn >= 0.08 }] : []),
+    ].sort((x, y) => y.score - x.score);
+    return rankBy(
+      (a) => options(a).some((o) => o.qualifies),
+      (a) => { const [best, backup] = options(a); return best.score + (0.3 * (100 - best.score) * (backup?.score ?? 0)) / 100; },
+      answerKey.filter((a) => options(a).length > 0),
+    );
+  };
+
+  test("leaves out houses that need more, and ranks the rest again", async ({ page }) => {
+    await open(page, "/");
+    await cash(page, "170000");
+    const ids = expected(170_000);
+    expect(ids.length).toBeGreaterThan(3);
+    await expect(page.getByText(`Showing ${ids.length} of 30 houses that need $170,000 in cash or less`)).toBeVisible();
+    for (const [i, id] of ids.entries()) await expect(card(page, id).locator("p").first()).toHaveText(`Rank ${i + 1}`);
+    await page.getByRole("button", { name: "Clear filters" }).click();
+    await expect(page.getByRole("article")).toHaveCount(30);
+    await expect(box(page, "Cash available")).toHaveValue("");
+  });
+
+  test("is about the whole deal, not the price, and exactly enough is enough", async ({ page }) => {
+    const { rentalCashIn, flipCashIn, rentalReturn } = answer("P021");
+    const enough = Math.round(rentalCashIn);
+    expect(property("P021").list_price).toBeLessThan(enough);
+    expect(enough).toBeLessThan(Math.round(flipCashIn));
+    await open(page, `/?cash=${enough}`);
+    await expect(card(page, "P021")).toContainText(percent(rentalReturn));
+    await expect(card(page, "P021")).toContainText("Flip needs more cash than you have");
+    await expect(card(page, "P021")).not.toContainText("stronger option");
+    await open(page, `/?cash=${enough - 1}`);
+    await expect(page.getByText(/^Showing/)).toBeVisible();
+    await expect(card(page, "P021")).toHaveCount(0);
+  });
+
+  test("counts only what fits as qualifying", async ({ page }) => {
+    await open(page, "/?cash=170000");
+    const fits = (amount: number) => Math.round(amount) <= 170_000;
+    const count = answerKey.filter((a) => !isPending(a.id) && ((a.flipReturn >= 0.1 && fits(a.flipCashIn)) || (a.rentalReturn >= 0.08 && fits(a.rentalCashIn)))).length;
+    await expect(overview(page)).toContainText(new RegExp(`^${count} qualif`));
+  });
+
+  test("a wrong amount is explained and changes nothing", async ({ page }) => {
+    await open(page, "/");
+    await cash(page, "lots");
+    await expect(page.getByRole("alert").filter({ hasText: "Enter a dollar amount" })).toBeVisible();
+    await expect(page.getByRole("article")).toHaveCount(30);
+  });
+
+  test("too little cash for anything says so", async ({ page }) => {
+    await open(page, "/?cash=1000");
+    await expect(page.getByRole("heading", { name: "No houses match your filters" })).toBeVisible();
+    await expect(page.locator("main")).toContainText("Nothing here fits that much cash");
+  });
 });

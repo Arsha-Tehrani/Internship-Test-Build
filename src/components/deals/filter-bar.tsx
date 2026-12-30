@@ -1,8 +1,9 @@
 import { ChevronDown } from "lucide-react";
-import { useId } from "react";
+import { useId, useState } from "react";
+import { Input } from "@/components/ui/input";
 import { formatMoney } from "@/lib/deal";
 import { cn } from "@/lib/utils";
-import type { FilterOptions, Filters } from "./filter-deals";
+import { readCash, type FilterOptions, type Filters } from "./filter-deals";
 
 interface Option {
   value: string | number;
@@ -48,6 +49,46 @@ function FilterSelect({ label, any, value, options, onChange, className }: {
   );
 }
 
+/** Takes effect when she is done typing. On every key, "170000" would pass through "$1" and empty the list. */
+function CashLimit({ value, onChange }: { value: number | null; onChange(value: number | null): void }) {
+  const id = useId();
+  const [draft, setDraft] = useState<string | null>(null);
+  const [problem, setProblem] = useState(false);
+  const finish = () => {
+    if (draft === null) return;
+    const amount = draft.trim() === "" ? null : readCash(draft);
+    const wrong = draft.trim() !== "" && amount === null;
+    setProblem(wrong);
+    if (wrong) return;
+    setDraft(null);
+    onChange(amount);
+  };
+  return (
+    <div className="col-span-2 min-w-0 md:col-span-1">
+      <label htmlFor={id} className="mb-1 block text-sm font-medium">
+        Cash available
+      </label>
+      <Input
+        id={id}
+        inputMode="decimal"
+        autoComplete="off"
+        placeholder="No limit"
+        className={cn("bg-card px-3 tabular-nums", value !== null && "border-primary font-medium")}
+        value={draft ?? (value === null ? "" : formatMoney(value))}
+        aria-invalid={problem || undefined}
+        aria-describedby={`${id}-help`}
+        onFocus={(event) => event.target.select()}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={finish}
+        onKeyDown={(event) => event.key === "Enter" && finish()}
+      />
+      <p id={`${id}-help`} role={problem ? "alert" : undefined} className={cn("mt-1 text-xs", problem ? "font-medium text-destructive" : "text-muted-foreground")}>
+        {problem ? "Enter a dollar amount, such as 170000." : "For the whole deal, not only the price."}
+      </p>
+    </div>
+  );
+}
+
 export function FilterBar({ id, filters, options, onChange, className }: {
   id: string;
   filters: Filters;
@@ -58,7 +99,7 @@ export function FilterBar({ id, filters, options, onChange, className }: {
   const { minPrice, maxPrice } = filters;
   const number = (value: string | null) => (value === null ? null : Number(value));
   return (
-    <div id={id} role="group" aria-label="Filters" className={cn("grid-cols-2 gap-3 md:grid-cols-5", className)}>
+    <div id={id} role="group" aria-label="Filters" className={cn("grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6", className)}>
       <FilterSelect
         label="City"
         any="Any city"
@@ -95,6 +136,8 @@ export function FilterBar({ id, filters, options, onChange, className }: {
         options={options.propertyTypes.map((type) => ({ value: type, text: type }))}
         onChange={(propertyType) => onChange({ propertyType })}
       />
+      {/* A new key drops half-typed text when the limit changes from outside, such as by Clear filters. */}
+      <CashLimit key={filters.maxCash ?? "none"} value={filters.maxCash} onChange={(maxCash) => onChange({ maxCash })} />
     </div>
   );
 }

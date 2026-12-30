@@ -1,6 +1,51 @@
-# Build Notes: Draft 1
+# Build Notes
 
-Choices made while building, what broke, and what caught it.
+Choices made while building, what broke, and what caught it. Newest draft first.
+
+# Draft 2
+
+Built from [DRAFT_2_PROMPT.md](DRAFT_2_PROMPT.md), which an outside reviewer wrote after seeing draft 1. It is about reading the app faster. No formula changed, and `data/expected-results.json` is untouched.
+
+## Where we did not follow the prompt
+
+Decided with Arsha before building.
+
+| The prompt asked for | We did | Why |
+| --- | --- | --- |
+| Unlocking and editing the two curve values, 0.77 and 3.7 | They are visible, explained, charted and locked | Changing them changes what every score means. Over 30 combinations the top 3 was always the same three houses, in a different order |
+| "Preferred strategy" | "Stronger option" | The app compares. It doesn't tell her to flip or rent |
+| "3.1 percentage points above minimum" for a 53.1% flip | 43.1 | With a 10% minimum the example in the prompt was wrong |
+
+## Choices
+
+- *Qualified houses rank first.* In draft 1 a house just below the line could have a better rank than one above it. Now P026, which scores 51 without qualifying, is rank 18 and not mixed in with houses that qualify.
+- *12 qualify, not 17.* Five that would qualify are pending. The page says so.
+- *An option over the cash limit counts for nothing*, not even as a backup in the house score. A backup she can't pay for isn't one.
+- *Profit and return can only be sorted in Flip or Rental.* A flip profit is for a project and a rental profit is for a year.
+- *A tap opens the preview, but the link underneath is a normal link*, so a new tab, a long press and a tap before the scripts load all go to the house page.
+- *The strip on the house page shows one option at a time* and switches when she changes a value that matters to only one of them.
+- *The stress test has one more empty month a year* for vacancy. The prompt gave no number. It is labelled as made up.
+- *Settings has no sliders.* They stay on the house page, where trying things out is the point.
+- *The two minimums are still called `flipTarget` and `rentalTarget` in the code and database*, so saved settings keep working. The two warning levels are new keys in the same stored object, so there is no migration.
+
+## What broke, and what caught it
+
+| What was wrong | Caught by |
+| --- | --- |
+| Muted text in the suggested gray had 4.48 contrast on the page background. The limit is 4.5 | Working it out before using it. We use a slightly darker one |
+| The focus ring on buttons and boxes was half see-through, so it was faint | A failing focus test. The test was also too early by one frame, which is how we came to look |
+| The line about the price that would qualify took three lines in the desktop table, then sat under the wrong column | Screenshots, twice |
+| The other option on a top card broke in the middle of "Flip: $110k" | Screenshot |
+| "Below minimum" wrapped around its icon on a phone | Screenshot |
+| A closed row said "−$51,118 profit" | Screenshot. The same mistake as in draft 1, in a new place |
+| The stress test showed 8.0% as below an 8% minimum. It is 7.96% | Screenshot. It now says "Just below" |
+| The sources list repeated the same link for each of the five states | Screenshot |
+
+The browser tests that checked the old layout were rewritten for the new one. Each earlier regression still has its test, at its new place. The answers they compare with still come from the answer key, not from the app.
+
+The three browsers can run at the same time on different ports, with 4 workers each: `PORT=3200 npx playwright test --project=iphone --workers=4 --output=test-results/iphone`. That takes under 2 minutes.
+
+# Draft 1
 
 ## Choices
 

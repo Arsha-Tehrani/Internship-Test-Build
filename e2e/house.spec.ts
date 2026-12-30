@@ -1,55 +1,114 @@
 import { expect } from "@playwright/test";
 import {
-  answer, box, card, cardScore, expectSaved, field, measure, money, open, panel, percent, property, refresh, row, score, slider, summary, typeInto, test,
+  answer, box, card, cardScore, disclosure, expectSaved, field, measure, money, open, openUnfolded, percent, property, refresh, score, slider, summary, test,
+  typeInto, unfold,
 } from "./helpers";
 
-const LABELS: Record<string, string> = { both: "Works both ways", flip: "Flip only", rental: "Rental only", neither: "Misses both targets" };
+const LABELS: Record<string, string> = { both: "Qualifies both ways", flip: "Qualifies as a flip", rental: "Qualifies as a rental", neither: "Below minimum" };
 
 // P021 best, P010 loses money as a flip, P026 misses both narrowly, P027 rental only.
 for (const id of ["P021", "P010", "P026", "P027"]) {
   test(`${id} shows the numbers from the answer key`, async ({ page }) => {
     const a = answer(id);
     const listing = property(id);
-    await open(page, `/house/${id}`);
+    await openUnfolded(page, `/house/${id}`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(listing.address);
     await expect(page.getByTestId("house-score")).toHaveText(score(a.houseScore));
     await expect(page.getByRole("main")).toContainText(LABELS[a.label]);
     await expect(page.getByText(`Listed ${listing.days_listed} ${listing.days_listed === 1 ? "day" : "days"}.`, { exact: true })).toBeVisible();
 
-    await expect(row(page, /^Resale value/)).toContainText(money(listing.arv_estimate));
-    await expect(row(page, /^Repairs/)).toContainText(money(-listing.repair_estimate));
-    await expect(row(page, /^Total cash in/)).toContainText(money(a.flipCashIn));
-    await expect(row(page, a.flipProfit < 0 ? /^Flip loss/ : /^Flip profit/)).toContainText(money(a.flipProfit));
-    await expect(measure(page, "Return").first()).toHaveText(percent(a.flipReturn));
-    await expect(measure(page, "Flip score").first()).toHaveText(score(a.flipScore));
-    await expect(measure(page, "Market score").first()).toHaveText(score(a.flipMarketScore));
-    await expect(measure(page, "Most you can pay").first()).toHaveText(money(Math.floor(a.maxOfferFlip)));
-    await expect(panel(page)).toContainText("covers the whole project, not one year");
-    await expect(panel(page)).toContainText("before income tax and before any loan");
+    const outlook = page.getByRole("region", { name: "Investment outlook" });
+    const cells = (name: RegExp) => outlook.getByRole("row", { name }).getByRole("cell");
+    await expect(cells(/^Est. profit/)).toContainText([money(a.flipProfit), money(a.rentalProfit)]);
+    await expect(cells(/^Return/)).toContainText([percent(a.flipReturn), percent(a.rentalReturn)]);
+    await expect(cells(/^Cash needed/)).toContainText([money(a.flipCashIn), money(a.rentalCashIn)]);
+    await expect(cells(/^Result/)).toHaveText([a.flipReturn, a.rentalReturn].map((rate, i) => (rate >= [0.1, 0.08][i] ? "Qualified" : "Below minimum")));
 
-    await page.getByRole("tab", { name: "Rental" }).click();
-    await expect(row(page, /^Yearly rent,|^Yearly rent 12/)).toContainText(money(listing.rent_estimate_monthly * 12));
-    await expect(row(page, /^Yearly rental profit/)).toContainText(money(a.rentalProfit));
-    await expect(row(page, /^Total cash in/)).toContainText(money(a.rentalCashIn));
-    await expect(measure(page, "Return each year").first()).toHaveText(percent(a.rentalReturn));
-    await expect(measure(page, "Rental score").first()).toHaveText(score(a.rentalScore));
-    await expect(measure(page, "Market score").first()).toHaveText(score(a.rentalMarketScore));
-    await expect(measure(page, "Years to break even").first()).toHaveText(`${a.breakEvenYears?.toFixed(1)} years`);
-    await expect(measure(page, "Years of rent to equal the flip profit").first()).toHaveText(
+    const flip = disclosure(page, "Flip calculation");
+    await expect(flip.getByRole("row", { name: /^Resale value/ })).toContainText(money(listing.arv_estimate));
+    await expect(flip.getByRole("row", { name: /^Repairs/ })).toContainText(money(-listing.repair_estimate));
+    await expect(flip.getByRole("row", { name: /^Total cash in/ })).toContainText(money(a.flipCashIn));
+    await expect(flip.getByRole("row", { name: a.flipProfit < 0 ? /^Flip loss/ : /^Flip profit/ })).toContainText(money(a.flipProfit));
+    await expect(measure(flip, "Return")).toHaveText(percent(a.flipReturn));
+    await expect(flip).toContainText("covers the whole project, not one year");
+    await expect(flip).toContainText("before income tax and before any loan");
+
+    const rental = disclosure(page, "Rental calculation");
+    await expect(rental.getByRole("row", { name: /^Yearly rent,|^Yearly rent 12/ })).toContainText(money(listing.rent_estimate_monthly * 12));
+    await expect(rental.getByRole("row", { name: /^Yearly rental profit/ })).toContainText(money(a.rentalProfit));
+    await expect(rental.getByRole("row", { name: /^Total cash in/ })).toContainText(money(a.rentalCashIn));
+    await expect(measure(rental, "Return each year")).toHaveText(percent(a.rentalReturn));
+    await expect(measure(rental, "Years to break even")).toHaveText(`${a.breakEvenYears?.toFixed(1)} years`);
+    await expect(measure(rental, "Years of rent to equal the flip profit")).toHaveText(
       a.yearsToEqualFlip === null ? "Not available" : `${a.yearsToEqualFlip.toFixed(1)} years`,
     );
-    await expect(measure(page, "Most you can pay").first()).toHaveText(money(Math.floor(a.maxOfferRental)));
-    await expect(panel(page)).toContainText("leaves out the value of the house you still own");
+    await expect(rental).toContainText("leaves out the value of the house you still own");
+
+    const offer = page.getByRole("region", { name: "Maximum qualifying offer" });
+    await expect(measure(offer, "As a flip")).toHaveText(money(Math.floor(a.maxOfferFlip)));
+    await expect(measure(offer, "As a rental")).toHaveText(money(Math.floor(a.maxOfferRental)));
+    await expect(offer).toContainText(`Asking price ${money(listing.list_price)}`);
+    const below = listing.list_price - Math.floor(a.maxOfferFlip);
+    if (below > 0) await expect(offer).toContainText(`${money(below)} (${percent(below / listing.list_price)}) below asking`);
+
+    const market = disclosure(page, "Compared with the market");
+    await expect(measure(market, "Flip market score")).toHaveText(score(a.flipMarketScore));
+    await expect(measure(market, "Rental market score")).toHaveText(score(a.rentalMarketScore));
+    const scores = disclosure(page, "How the score works");
+    await expect(measure(scores, "Flip score")).toHaveText(score(a.flipScore));
+    await expect(measure(scores, "Rental score")).toHaveText(score(a.rentalScore));
+    await expect(measure(scores, "House score")).toHaveText(score(a.houseScore));
   });
 }
 
-test("repairs and holding time change only this house, and beat a later Settings change", async ({ page }) => {
+test("the house opens on the answer, with the details closed", async ({ page }) => {
   await open(page, "/house/P021");
+  for (const title of ["Stress test", "Flip calculation", "Rental calculation", "Costs we assumed", "Compared with the market", "How the score works", "Sources"]) {
+    await expect(disclosure(page, title)).not.toHaveAttribute("open");
+  }
+  await disclosure(page, "Flip calculation").locator("summary").first().click();
+  await expect(disclosure(page, "Flip calculation").getByRole("row", { name: /^Flip profit/ })).toBeVisible();
+});
+
+test("the stress test shows what would break the deal and saves nothing", async ({ page }) => {
+  await openUnfolded(page, "/house/P021");
+  const listing = property("P021");
+  const flip = page.getByRole("region", { name: "Flip stress test" });
+  const rental = page.getByRole("region", { name: "Rental stress test" });
+  await expect(flip.getByRole("row", { name: /^Your current numbers/ })).toContainText(money(answer("P021").flipProfit));
+  // Worked out by hand: 25% more repairs is 25% of the repairs less profit.
+  await expect(flip.getByRole("row", { name: /^Repairs cost 25% more/ })).toContainText(money(answer("P021").flipProfit - listing.repair_estimate * 0.25));
+  // 10% less resale value, of which 7.5% would have gone to selling costs.
+  await expect(flip.getByRole("row", { name: /^Sells for 10% less/ })).toContainText(money(answer("P021").flipProfit - listing.arv_estimate * 0.1 * 0.925));
+  await expect(rental).toContainText("All of these at once would bring this rental below your minimum.");
+  await expect(disclosure(page, "Stress test")).toContainText(/not forecasts/);
+  await expect(box(page, "Repairs")).toHaveValue("$27,000");
+  await expect(page.getByText("Adjusted", { exact: true })).toHaveCount(0);
+  await refresh(page);
+  await expect(box(page, "Repairs")).toHaveValue("$27,000");
+});
+
+test("the results strip follows the option a value belongs to", async ({ page }) => {
+  await open(page, "/house/P021");
+  const shown = (name: string) => summary(page).getByRole("radio", { name });
+  await expect(shown("Rental")).toBeChecked();
+  await box(page, "Resale value").fill("300000");
+  await expect(shown("Flip")).toBeChecked();
+  await box(page, "Rent").fill("2000");
+  await expect(shown("Rental")).toBeChecked();
+  // The price matters to both, so it leaves the choice alone.
+  await box(page, "Purchase price").fill("150000");
+  await expect(shown("Rental")).toBeChecked();
+});
+
+test("repairs and holding time change only this house, and beat a later Settings change", async ({ page }) => {
+  await openUnfolded(page, "/house/P021");
   await box(page, "Repairs").fill("60000");
   await box(page, "Holding time").fill("8");
   await expect(summary(page)).not.toContainText("$110k");
   await expectSaved(page);
   await refresh(page);
+  await unfold(page);
   await expect(box(page, "Repairs")).toHaveValue("$60,000");
   await expect(box(page, "Holding time")).toHaveValue("8");
   const changedScore = await page.getByTestId("house-score").innerText();
@@ -60,19 +119,19 @@ test("repairs and holding time change only this house, and beat a later Settings
   await expect(page.getByRole("article").filter({ hasText: "Adjusted" })).toHaveCount(1);
   await expect(cardScore(page, "P004")).toHaveText(score(answer("P004").houseScore));
 
-  await open(page, "/settings");
+  await openUnfolded(page, "/settings");
   await box(page, "Holding time").fill("3");
   await expectSaved(page);
-  await open(page, "/house/P021");
+  await openUnfolded(page, "/house/P021");
   await expect(box(page, "Holding time")).toHaveValue("8");
   await expect(field(page, "Holding time")).toContainText("Settings: 3 months");
   await expect(box(page, "Repairs")).toHaveValue("$60,000");
-  await open(page, "/house/P004");
+  await openUnfolded(page, "/house/P004");
   await expect(box(page, "Holding time")).toHaveValue("3");
 });
 
 test("every value has a slider and a box that move together", async ({ page }) => {
-  await open(page, "/house/P021");
+  await openUnfolded(page, "/house/P021");
   const names = [
     "Purchase price", "Resale value", "Repairs", "Rent", "Buying costs", "Property tax", "Insurance", "Holding time",
     "Selling costs", "Utilities while holding", "Vacancy", "Management", "Maintenance",
@@ -89,12 +148,12 @@ test("every value has a slider and a box that move together", async ({ page }) =
 });
 
 test("typing in the box moves the slider and the results", async ({ page }) => {
-  await open(page, "/house/P021");
+  await openUnfolded(page, "/house/P021");
   await typeInto(box(page, "Repairs"), "40,000");
   await expect(slider(page, "Repairs")).toHaveAttribute("aria-valuetext", "$40,000");
   await expect(slider(page, "Repairs")).toHaveValue("40000");
   // $13,000 more in repairs is $13,000 less profit.
-  await expect(row(page, /^Flip profit/)).toContainText(money(answer("P021").flipProfit - 13000));
+  await expect(disclosure(page, "Flip calculation").getByRole("row", { name: /^Flip profit/ })).toContainText(money(answer("P021").flipProfit - 13000));
 });
 
 const track = (page: Parameters<typeof open>[0], name: string) => field(page, name).locator("[data-slot=slider]");
@@ -149,7 +208,7 @@ test("the slider stays under the finger after a large value was typed", async ({
 });
 
 test("Page Up moves a slider by a sensible amount", async ({ page }) => {
-  await open(page, "/house/P021");
+  await openUnfolded(page, "/house/P021");
   await slider(page, "Purchase price").press("PageUp");
   // At least one normal step of $1,000.
   expect.soft(await amount(page, "Purchase price")).toBeGreaterThanOrEqual(190_000);
@@ -159,7 +218,7 @@ test("Page Up moves a slider by a sensible amount", async ({ page }) => {
 });
 
 test("one value can be reset, then the whole house, and both stay reset", async ({ page }) => {
-  await open(page, "/house/P021");
+  await openUnfolded(page, "/house/P021");
   await box(page, "Repairs").fill("50000");
   await box(page, "Rent").fill("3000");
   await box(page, "Holding time").fill("9");
@@ -174,6 +233,7 @@ test("one value can be reset, then the whole house, and both stay reset", async 
   await expect(box(page, "Rent")).toHaveValue("$3,840");
   await expectSaved(page);
   await refresh(page);
+  await unfold(page);
   await expect(box(page, "Rent")).toHaveValue("$3,840");
   await expect(box(page, "Holding time")).toHaveValue("5");
   await expect(page.getByTestId("house-score")).toHaveText(score(answer("P021").houseScore));
@@ -216,12 +276,16 @@ test('typing "30k" never becomes $30', async ({ page }) => {
 
 test("flags say what to check, and that the limits are our own call", async ({ page }) => {
   await open(page, "/house/P021");
-  const flags = page.getByRole("region", { name: "Verify before you rely on this" });
+  const flags = page.getByRole("region", { name: "Verify first" });
   await expect(flags).toContainText("Check the resale value and the repairs");
   await expect(flags).toContainText("Check the rent");
-  await expect(flags).toContainText("listed 46 days ago");
+  await expect(flags).toContainText("Marked New after 46 days listed");
   // SCORING.md, "Assumptions to label in the app": the 40% and 11% flag levels are judgment calls.
-  await expect(flags).toContainText(/assum|judg|our (own )?(limit|level|rule|call|cut)/i);
+  await flags.getByText("Where these limits come from").click();
+  await expect(flags).toContainText("our own judgment calls");
+  await flags.getByRole("link", { name: "Change the levels for high returns" }).click();
+  await expect(page).toHaveURL(/\/settings#warnings$/);
+  await expect(box(page, "Flip warning level")).toBeInViewport();
 });
 
 test("an unknown house and an unknown page say so and lead back", async ({ page }) => {

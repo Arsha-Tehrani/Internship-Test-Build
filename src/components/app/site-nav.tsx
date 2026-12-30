@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 
 const LINKS = [
   { href: "/", label: "Deals", icon: ListOrdered, active: (path: string) => path === "/" || path.startsWith("/house") },
-  { href: "/shortlist", label: "Shortlist", icon: Bookmark, active: (path: string) => path.startsWith("/shortlist") },
+  { href: "/shortlist", label: "Shortlist", icon: Bookmark, active: (path: string) => path.startsWith("/shortlist") || path.startsWith("/compare") },
   { href: "/settings", label: "Settings", icon: SlidersHorizontal, active: (path: string) => path.startsWith("/settings") },
 ];
 
@@ -29,7 +29,7 @@ export function SiteNav() {
                 aria-current={current ? "page" : undefined}
                 className={cn(
                   "flex h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset md:h-11 md:flex-row md:gap-2 md:rounded-lg md:px-3 md:text-sm md:hover:bg-muted",
-                  current && "text-primary underline decoration-2 underline-offset-4",
+                  current && "font-semibold text-primary shadow-[inset_0_2px_0_var(--primary)] md:shadow-[inset_0_-2px_0_var(--primary)]",
                 )}
               >
                 <Icon aria-hidden className="size-5 md:size-4" />

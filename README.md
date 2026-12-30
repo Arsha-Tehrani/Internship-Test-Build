@@ -12,22 +12,24 @@ Maya flips some houses and rents out others. About 40 listings arrive a week and
 
 ## What I built
 
-1. **Deals** (`/`): one ranked list with the top 3 pinned. A line separates houses that meet at least one of her targets from the rest. Filter by city, price, beds and type.
-2. **House** (`/house/P021`): how the flip and rental profits are worked out, line by line. Every estimate has a slider and a text box, and the score moves as she changes it.
-3. **Settings** (`/settings`): her targets and every average we use, each with its source or "Our assumption".
-4. **Shortlist** (`/shortlist`): saved houses, with up to 3 side by side.
+1. **Deals** (`/`): how many houses qualify, then the 3 to look at first, then the rest in short rows. Switch between Both, Flip and Rental. Filter by city, price, beds, type and the cash she has.
+2. **Quick preview**: tap a house to see flip next to rental and what to verify, without losing her place in the list.
+3. **House** (`/house/P021`): both options side by side, the highest price that still qualifies, a stress test, and the math line by line. Every estimate has a slider and a text box.
+4. **Settings** (`/settings`): her minimum returns first. Every average we use is one tap away, with its source or "Our assumption".
+5. **Shortlist** and **Compare** (`/shortlist`, `/compare`): saved houses, up to 3 side by side.
 
-Start on Deals, open the first house, and move the repairs slider.
+Start on Deals, tap the first house, open the full analysis, and move the repairs slider.
 
-The app ranks deals. It does not tell her to flip or to rent.
+The app ranks deals and says which option is stronger. It does not tell her to flip or to rent.
 
 ## Key decisions
 
 See the [scoring model](docs/SCORING.md), the [product spec](docs/SPEC.md) and the [build notes](docs/BUILD_NOTES.md).
 
 1. **One score, two ways to earn it.** The house score is the better of flip and rental, plus some credit for a backup plan. A weak backup never lowers it.
-2. **50 means "meets your target".** Every flip and rental score is a bar with a mark in the middle, so meeting the target can be seen without reading.
-3. **A change on a house beats Settings, and Settings beats our default.** Only changed values are stored, so a reset falls back correctly.
+2. **Qualifying and ranking are separate.** A house qualifies when a return reaches her minimum. The score only decides the order, so two near misses never pass for a good deal.
+3. **Money first, score small.** Profit, return and cash needed lead everywhere. The score is there to explain the order.
+4. **A change on a house beats Settings, and Settings beats our default.** Only changed values are stored, so a reset falls back correctly.
 
 ## Architecture
 
@@ -80,11 +82,11 @@ rental cash in = price + repairs + buying costs
 rental profit  = yearly rent - vacancy - management - maintenance - tax - insurance
 rental return  = rental profit / rental cash in
 
-score          = 100 x (1 - 0.5 ^ ((return / target) ^ p))     p = 0.77 flip, 3.7 rental
+score          = 100 x (1 - 0.5 ^ ((return / minimum) ^ p))    p = 0.77 flip, 3.7 rental
 house score    = high + k x (100 - high) x low / 100
 ```
 
-A return of zero or less scores 0. The market score is the same formula with a national typical instead of the target, and never affects the ranking.
+A return of zero or less scores 0. A house qualifies when either unrounded return reaches its minimum. The market score is the same formula with a national typical instead of the minimum, and never affects the ranking.
 
 ## Assumptions
 
@@ -97,8 +99,9 @@ A return of zero or less scores 0. The market score is the same formula with a n
 | Vacancy | 7.6% of rent | [National rate, Q3 2026](https://fred.stlouisfed.org/graph/?g=1slOZ) |
 | Management | 8.5% of collected rent | [8.49% average](https://www.baselane.com/resources/property-management-fee-statistics) |
 | Maintenance | 12% of rent | [About 11.4% in a 2026 study](https://www.landlordstudio.com/blog/rental-property-maintenance-costs-by-state), rounded up |
-| Flip target, rental target | 10%, 8% | Our assumption |
+| Minimum flip ROI, minimum annual rental return | 10%, 8% | Our assumption |
 | k, how much a backup plan matters | 0.3 | Our assumption |
+| Warning levels, flip and rental | 40%, 11% | Our assumption |
 | Typical flip return | 5% | Our assumption |
 | Typical rental return | 7.4% | [Average cap rate, Q3 2026](https://www.credaily.com/briefs/single-family-rental-cap-rates-hit-7-4-as-rents-pick-up/) |
 
@@ -110,7 +113,7 @@ A return of zero or less scores 0. The market score is the same formula with a n
 | IN | 0.76% | $2,869 |
 | MO | 0.89% | [$3,783](https://www.insurance.com/home-and-renters-insurance/home-insurance-unaffordable-states/) |
 
-The p values, and the 40% and 11% levels that trigger a "Verify" flag, are also judgment calls.
+The p values and the stress test percentages are also judgment calls.
 
 ## Tests
 

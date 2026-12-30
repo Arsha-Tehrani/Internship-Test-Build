@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
 import properties from "../../../data/properties.json";
-import { evaluateListing, rankDeals, type HouseChanges, type Listing, type SettingsChanges } from "@/lib/deal";
+import { evaluateListing, type HouseChanges, type Listing, type SettingsChanges } from "@/lib/deal";
 import { parseSeed } from "@/lib/seed-data";
-import { countFilters, filterOptions, groupDeals, readFilters, writeFilters, type Filters } from "./filter-deals";
+import { countFilters, filterOptions, groupDeals, nearMissIn, NO_FILTERS, readCash, readState, writeState, type ListState } from "./filter-deals";
 
 const listings = parseSeed(properties);
-const ANY: Filters = { city: null, minPrice: null, maxPrice: null, minBeds: null, propertyType: null };
+const ANY: ListState = { ...NO_FILTERS, strategy: "both", sort: null };
 
 function ranked(
   { settings = {}, houses = {}, edit = (l) => l }: {
     settings?: SettingsChanges; houses?: Record<string, HouseChanges>; edit?: (l: Listing) => Listing;
   } = {},
 ) {
-  return rankDeals(listings.map((l) => evaluateListing(edit(l), settings, houses[l.id])));
+  return listings.map((l) => evaluateListing(edit(l), settings, houses[l.id]));
 }
 const ids = (deals: { listing: Listing }[]) => deals.map((d) => d.listing.id);
 const editOne = (id: string, change: Partial<Listing>) => (l: Listing) => (l.id === id ? { ...l, ...change } : l);
@@ -20,7 +20,7 @@ const editOne = (id: string, change: Partial<Listing>) => (l: Listing) => (l.id 
 describe("groupDeals", () => {
   it("puts every house in exactly one group", () => {
     const g = groupDeals(ranked(), ANY);
-    const all = ids([...g.top, ...g.meets, ...g.below, ...g.unscored]);
+    const all = ids([...g.picks, ...g.closest, ...g.qualified, ...g.below, ...g.unscored]);
     expect(all).toHaveLength(30);
     expect(new Set(all).size).toBe(30);
     expect(g.total).toBe(30);
@@ -28,8 +28,8 @@ describe("groupDeals", () => {
 
   it("pins the best three and leaves them out of the list", () => {
     const g = groupDeals(ranked(), ANY);
-    expect(ids(g.top)).toEqual(["P021", "P023", "P004"]);
-    expect(ids(g.meets)[0]).toBe("P029");
+    expect(ids(g.picks)).toEqual(["P021", "P023", "P004"]);
+    expect(ids(g.qualified)[0]).toBe("P029");
     expect(g.skipsPending).toBe(false);
   });
 
@@ -37,15 +37,15 @@ describe("groupDeals", () => {
     const g = groupDeals(ranked(), ANY);
     expect(g.below[0].listing.id).toBe("P026");
     expect(g.below[0].result.houseScore).toBeGreaterThan(50);
-    expect(ids(g.meets)).not.toContain("P026");
+    expect(ids(g.qualified)).not.toContain("P026");
   });
 
-  it("splits by target and keeps rank order on each side, whatever k is", () => {
+  it("splits by minimum and keeps rank order on each side, whatever k is", () => {
     for (const k of [0, 0.3, 1]) {
       const g = groupDeals(ranked({ settings: { k } }), ANY);
-      expect(g.meets.every((d) => d.result.meetsATarget)).toBe(true);
-      expect(g.below.some((d) => d.result.meetsATarget)).toBe(false);
-      for (const side of [g.meets, g.below]) {
+      expect(g.qualified.every((d) => d.qualified)).toBe(true);
+      expect(g.below.some((d) => d.qualified)).toBe(false);
+      for (const side of [g.qualified, g.below]) {
         const ranks = side.map((d) => d.rank as number);
         expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
       }
@@ -54,10 +54,10 @@ describe("groupDeals", () => {
 
   it("never pins a pending house, and says when that skips a rank", () => {
     const g = groupDeals(ranked({ edit: editOne("P023", { status: "Pending" }) }), ANY);
-    expect(ids(g.top)).toEqual(["P021", "P004", "P029"]);
-    expect(g.top.map((d) => d.rank)).toEqual([1, 3, 4]);
+    expect(ids(g.picks)).toEqual(["P021", "P004", "P029"]);
+    expect(g.picks.map((d) => d.rank)).toEqual([1, 3, 4]);
     expect(g.skipsPending).toBe(true);
-    expect(ids(g.meets)[0]).toBe("P023");
+    expect(ids(g.qualified)[0]).toBe("P023");
   });
 
   it("puts a house with no data on either side last, unranked", () => {
@@ -65,36 +65,128 @@ describe("groupDeals", () => {
     const g = groupDeals(ranked({ edit }), ANY);
     expect(ids(g.unscored)).toEqual(["P021"]);
     expect(g.unscored[0].rank).toBeNull();
-    expect(ids(g.top)).not.toContain("P021");
+    expect(ids(g.picks)).not.toContain("P021");
   });
 
-  it("says when no available house meets a target, even if a pending one does", () => {
-    const hard = { flipTarget: 1, rentalTarget: 0.5 };
-    expect(groupDeals(ranked({ settings: hard }), ANY).availableMeets).toBe(false);
+  it("fills up with the closest houses when fewer than three qualify, and never calls them picks", () => {
+    const none = groupDeals(ranked({ settings: { flipTarget: 1, rentalTarget: 0.5 } }), ANY);
+    expect(none.picks).toEqual([]);
+    expect(none.closest).toHaveLength(3);
+    expect(none.counts.qualified).toBe(0);
+
+    const some = groupDeals(ranked({ settings: { flipTarget: 0.45, rentalTarget: 0.5 } }), ANY);
+    expect(some.picks.length + some.closest.length).toBe(3);
+    expect(some.picks.length).toBeGreaterThan(0);
+    expect(some.picks.length).toBeLessThan(3);
+    expect(some.picks.every((d) => d.qualified)).toBe(true);
+    expect(some.closest.some((d) => d.qualified)).toBe(false);
+  });
+
+  it("does not count a pending house as one that qualifies", () => {
     const g = groupDeals(ranked(), { ...ANY, city: "Houston, TX", maxPrice: 100_000 });
-    expect(ids(g.meets)).toEqual(["P022"]);
-    expect(g.top).toEqual([]);
-    expect(g.availableMeets).toBe(false);
+    expect(ids(g.qualified)).toEqual(["P022"]);
+    expect(g.picks).toEqual([]);
+    expect(g.counts).toMatchObject({ qualified: 0, pendingQualified: 1 });
+  });
+
+  it("counts 12 available houses that qualify, and 5 pending", () => {
+    expect(groupDeals(ranked(), ANY).counts).toMatchObject({ qualified: 12, pendingQualified: 5 });
+  });
+});
+
+describe("strategy", () => {
+  it("ranks each option on its own", () => {
+    expect(ids(groupDeals(ranked(), { ...ANY, strategy: "flip" }).picks)).toEqual(["P023", "P021", "P004"]);
+    expect(ids(groupDeals(ranked(), { ...ANY, strategy: "rental" }).picks)).toEqual(["P021", "P004", "P023"]);
+  });
+
+  it("only counts the chosen option as qualifying", () => {
+    const g = groupDeals(ranked(), { ...ANY, strategy: "rental" });
+    for (const deal of [...g.picks, ...g.qualified]) expect(deal.result.rental?.qualified).toBe(true);
+    for (const deal of g.below) expect(deal.result.rental?.qualified).toBe(false);
+  });
+});
+
+describe("cash available", () => {
+  const cashOf = (deals: ReturnType<typeof ranked>, id: string) => deals.find((d) => d.listing.id === id)!.result;
+
+  it("keeps a house when only one option fits, and ranks it on that option", () => {
+    const deals = ranked();
+    const { flip, rental } = cashOf(deals, "P021");
+    const [low, high] = [flip!, rental!].sort((a, b) => a.cashIn - b.cashIn);
+    const maxCash = Math.ceil(low.cashIn);
+    expect(maxCash).toBeLessThan(high.cashIn);
+    const g = groupDeals(deals, { ...ANY, maxCash });
+    const house = [...g.picks, ...g.closest, ...g.qualified, ...g.below].find((d) => d.listing.id === "P021")!;
+    expect(house.overCash).toHaveLength(1);
+    expect(house.side).not.toBe(house.overCash[0]);
+  });
+
+  it("drops a house when neither option fits", () => {
+    const g = groupDeals(ranked(), { ...ANY, maxCash: 1_000 });
+    expect(g.total).toBe(0);
+  });
+
+  it("does nothing when there is no limit", () => {
+    expect(groupDeals(ranked(), ANY).total).toBe(30);
+  });
+
+  it("reads amounts the way people type them", () => {
+    expect(readCash("$170,000")).toBe(170_000);
+    expect(readCash("170k")).toBe(170_000);
+    expect(readCash(" 162.5K ")).toBe(162_500);
+    for (const bad of ["", "abc", "-5", "0", "1e9", "1.2.3"]) expect(readCash(bad)).toBeNull();
+  });
+});
+
+describe("sorting", () => {
+  it("sorts inside each group and never moves a house across the line", () => {
+    const g = groupDeals(ranked(), { ...ANY, sort: "price" });
+    expect(ids(g.picks)).toEqual(["P021", "P023", "P004"]);
+    for (const group of [g.qualified, g.below]) {
+      const prices = group.map((d) => d.resolved.inputs.price!);
+      expect(prices).toEqual([...prices].sort((a, b) => a - b));
+    }
+    expect(g.qualified.every((d) => d.qualified)).toBe(true);
+  });
+
+  it("refuses to compare a flip profit with a yearly rental profit", () => {
+    expect(readState(new URLSearchParams("sort=profit")).sort).toBeNull();
+    expect(readState(new URLSearchParams("sort=profit&strategy=flip")).sort).toBe("profit");
+  });
+});
+
+describe("near misses", () => {
+  it("only looks at the option on screen", () => {
+    const g = groupDeals(ranked(), { ...ANY, strategy: "flip" });
+    for (const deal of g.below) {
+      const miss = nearMissIn(deal, "flip");
+      if (miss) expect(miss.side).toBe("flip");
+    }
+  });
+
+  it("says nothing about a house that already qualifies", () => {
+    expect(nearMissIn(groupDeals(ranked(), ANY).picks[0], "both")).toBeNull();
   });
 });
 
 describe("filters", () => {
   it("keeps overall ranks and pins the best three matches", () => {
     const g = groupDeals(ranked(), { ...ANY, propertyType: "Duplex" });
-    expect(ids(g.top)).toEqual(["P029", "P024", "P017"]);
-    expect(g.top.map((d) => d.rank)).toEqual([4, 6, 7]);
+    expect(ids(g.picks)).toEqual(["P029", "P024", "P017"]);
+    expect(g.picks.map((d) => d.rank)).toEqual([4, 6, 7]);
     expect(ids(g.below)).toEqual(["P026", "P014"]);
     expect(g.total).toBe(5);
   });
 
   it("combines filters, with both price ends included", () => {
     const g = groupDeals(ranked(), { ...ANY, city: "Dallas, TX", minPrice: 147_000, maxPrice: 189_000, minBeds: 4 });
-    expect(ids(g.top)).toEqual(["P021", "P004"]);
+    expect(ids(g.picks)).toEqual(["P021", "P004"]);
   });
 
   it("uses the price she changed, not the listed one", () => {
     const deals = ranked({ houses: { P021: { price: 95_500 } } });
-    expect(ids(groupDeals(deals, { ...ANY, city: "Dallas, TX", maxPrice: 100_000 }).top)).toContain("P021");
+    expect(ids(groupDeals(deals, { ...ANY, city: "Dallas, TX", maxPrice: 100_000 }).picks)).toContain("P021");
   });
 
   it("leaves out a house with no price only while a price filter is on", () => {
@@ -105,7 +197,7 @@ describe("filters", () => {
 
   it("handles no matches", () => {
     const g = groupDeals(ranked(), { ...ANY, minBeds: 9 });
-    expect(g).toMatchObject({ total: 0, top: [], meets: [], below: [], unscored: [], availableMeets: false, skipsPending: false });
+    expect(g).toMatchObject({ total: 0, picks: [], closest: [], qualified: [], below: [], unscored: [], skipsPending: false });
   });
 
   it("takes its choices from the houses and keeps the chosen one", () => {
@@ -118,13 +210,13 @@ describe("filters", () => {
   });
 
   it("survives a trip through the address bar", () => {
-    const filters: Filters = { city: "Kansas City, MO", minPrice: 100_000, maxPrice: 200_000, minBeds: 2, propertyType: "Single Family" };
-    expect(readFilters(new URLSearchParams(writeFilters(filters)))).toEqual(filters);
-    expect(countFilters(filters)).toBe(5);
-    expect(writeFilters(ANY)).toBe("");
+    const state: ListState = { city: "Kansas City, MO", minPrice: 100_000, maxPrice: 200_000, minBeds: 2, propertyType: "Single Family", maxCash: 170_000, strategy: "flip", sort: "return" };
+    expect(readState(new URLSearchParams(writeState(state)))).toEqual(state);
+    expect(countFilters(state)).toBe(6);
+    expect(writeState(ANY)).toBe("");
   });
 
   it("ignores nonsense numbers in the address", () => {
-    expect(readFilters(new URLSearchParams("min=abc&max=-5&beds=&city="))).toEqual(ANY);
+    expect(readState(new URLSearchParams("min=abc&max=-5&beds=&city=&cash=lots&strategy=win&sort=luck"))).toEqual(ANY);
   });
 });

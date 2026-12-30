@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import { samples } from "../data/samples/load";
-import { box, expectSaved, idsIn, open, pinned, refresh, score, showFilters, test } from "./helpers";
+import { box, expectSaved, idsIn, open, pinned, refresh, showFilters, test } from "./helpers";
 import { SAMPLES_PORT } from "./support/ports";
 
 /** The real pages with every invented house in data/samples/ loaded at once. */
@@ -8,19 +8,18 @@ test.use({ baseURL: `http://localhost:${SAMPLES_PORT}` });
 
 const houses = samples.flatMap((sample) => sample.houses);
 const answers = samples.flatMap((sample) => sample.listings);
-const scored = answers.filter((a) => a.houseScore !== null).sort((a, b) => (b.houseScore ?? 0) - (a.houseScore ?? 0) || a.id.localeCompare(b.id));
+const scored = answers.filter((a) => a.houseScore !== null).sort((a, b) => Number(b.meetsATarget) - Number(a.meetsATarget) || (b.houseScore ?? 0) - (a.houseScore ?? 0) || a.id.localeCompare(b.id));
 
-test("every house shows the right score and rank", async ({ page }) => {
+test("every house shows the right rank", async ({ page }) => {
   await open(page, "/");
   const shown = await page.getByRole("article").evaluateAll((cards) =>
     cards.map((card) => ({
       id: card.querySelector("a")?.getAttribute("href")?.split("/").pop() ?? "",
       rank: card.querySelector("p")?.textContent,
-      score: card.querySelector("[data-testid=house-score]")?.textContent,
     })));
   const expected = [
-    ...scored.map((a, i) => ({ id: a.id, rank: `Rank ${i + 1}`, score: score(a.houseScore ?? 0) })),
-    ...answers.filter((a) => a.houseScore === null).map((a) => ({ id: a.id, rank: "Not ranked", score: "Needs data" })),
+    ...scored.map((a, i) => ({ id: a.id, rank: `Rank ${i + 1}` })),
+    ...answers.filter((a) => a.houseScore === null).map((a) => ({ id: a.id, rank: "–Not ranked" })),
   ];
   const byId = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id);
   expect(shown.sort(byId)).toEqual(expected.sort(byId));
@@ -38,9 +37,9 @@ test("the best three for sale are on top, then the rest in order with unscored h
   expect(all).toHaveLength(answers.length);
 });
 
-test("filters, a changed target and a refresh work with this many houses", async ({ page }) => {
+test("filters, a changed minimum and a refresh work with this many houses", async ({ page }) => {
   await open(page, "/settings");
-  await box(page, "Flip target").fill("20");
+  await box(page, "Minimum flip ROI").fill("20");
   await expectSaved(page);
   await open(page, "/");
   await showFilters(page);

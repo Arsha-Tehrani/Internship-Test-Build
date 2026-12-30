@@ -22,8 +22,12 @@ function found<T>(value: T | undefined): T {
   return value;
 }
 
-/** Every house, best first. The rank number is the position in this list, starting at 1. */
-export const rankedIds = [...answerKey].sort((a, b) => b.houseScore - a.houseScore).map((a) => a.id);
+type Answer = (typeof answerKey)[number];
+/** Houses that qualify first, then the best score. The rank number is the position in the list, starting at 1. */
+export const rankBy = (qualifies: (a: Answer) => boolean, scoreOf: (a: Answer) => number, from: Answer[] = answerKey) =>
+  [...from].sort((a, b) => Number(qualifies(b)) - Number(qualifies(a)) || scoreOf(b) - scoreOf(a) || a.id.localeCompare(b.id)).map((a) => a.id);
+export const rankedIds = rankBy((a) => a.meetsATarget, (a) => a.houseScore);
+export const isPending = (id: string) => answer(id).status === "Pending";
 export const rankOf = (id: string) => rankedIds.indexOf(id) + 1;
 
 export const money = (value: number) => {
@@ -51,6 +55,22 @@ export async function open(page: Page, path: string) {
   return response;
 }
 
+/** Opens the closed rows on a page, such as "Costs we assumed". All of them when no title is given. */
+export async function unfold(page: Page, ...titles: string[]) {
+  await page.locator("main details").evaluateAll((rows, titles) => {
+    for (const row of rows as HTMLDetailsElement[]) {
+      if (titles.length === 0 || titles.includes(row.querySelector("summary h3")?.textContent ?? "")) row.open = true;
+    }
+  }, titles);
+}
+
+/** Settings and the house page keep most values in closed rows. */
+export async function openUnfolded(page: Page, path: string) {
+  const response = await open(page, path);
+  await unfold(page);
+  return response;
+}
+
 export async function refresh(page: Page) {
   await page.reload();
   await ready(page);
@@ -73,14 +93,21 @@ export async function typeInto(input: Locator, text: string) {
 
 export const card = (page: Page, id: string) =>
   page.getByRole("article").filter({ has: page.getByRole("link", { name: property(id).address, exact: true }) });
-export const cardScore = (page: Page, id: string) => card(page, id).getByTestId("house-score");
+export const cardScore = (page: Page, id: string) => card(page, id).getByTestId("score");
 export const shortlistButton = (page: Page, id: string) =>
   page.getByRole("button", { name: `Shortlist ${property(id).address}`, exact: true });
 
-/** The pinned houses at the top of Deals. */
+/** The featured houses that qualify, and the ones shown instead when too few do. */
 export const pinned = (page: Page) => page.getByRole("region", { name: /^(Look at|The best)/ });
-export const aboveLine = (page: Page) => page.getByRole("region", { name: "Meets at least one of your targets" });
-export const belowLine = (page: Page) => page.getByRole("region", { name: /^Below the line/ });
+export const closest = (page: Page) => page.getByRole("region", { name: /^(Closest to qualifying|No available house qualifies)/ });
+export const aboveLine = (page: Page) => page.getByRole("region", { name: /^(More that qualify|Qualified)/ });
+export const belowLine = (page: Page) => page.getByRole("region", { name: /^Below minimum/ });
+export const strategy = (page: Page, name: "Both" | "Flip" | "Rental") => page.getByRole("radiogroup", { name: "Strategy" }).getByRole("radio", { name });
+export const overview = (page: Page) => page.getByTestId("overview");
+
+/** The quick look that opens over the list. */
+export const preview = (page: Page) => page.getByRole("dialog");
+export const openPreview = (page: Page, id: string) => card(page, id).getByRole("link").click();
 
 /** House ids in the order they appear. */
 export const idsIn = (area: Page | Locator) =>
@@ -95,13 +122,12 @@ export async function showFilters(page: Page) {
 
 export const summary = (page: Page) => page.getByRole("region", { name: "Results at a glance" });
 
-/** The open tab. The one just left stays in the page for a moment, marked inert. */
-export const panel = (page: Page) => page.locator("[role=tabpanel]:not([inert])");
-
-/** The value next to a name on a house page, such as "Market score". */
-export const measure = (page: Page, name: string) =>
-  panel(page).getByRole("term").filter({ hasText: new RegExp(`^${name}$`) }).locator("..").getByRole("definition");
-export const row = (page: Page, name: string | RegExp) => panel(page).getByRole("row", { name });
+/** One of the rows that open on a page, by its title. */
+export const disclosure = (page: Page, title: string) =>
+  page.locator("main details").filter({ has: page.getByRole("heading", { level: 3, name: title, exact: true, includeHidden: true }) });
+/** The value next to a name, such as "House score". */
+export const measure = (area: Locator, name: string) =>
+  area.getByRole("term").filter({ hasText: new RegExp(`^${name}$`) }).locator("..").getByRole("definition").first();
 
 export async function saveToShortlist(page: Page, ids: string[]) {
   await open(page, "/");
