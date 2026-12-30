@@ -51,6 +51,7 @@ export type Side = "flip" | "rental";
 /** Settings that are the same for every house and can't be changed on one house. */
 export const GLOBAL_KEYS = [
   "flipTarget", "rentalTarget", "k", "flipTypical", "rentalTypical", "flipWarning", "rentalWarning",
+  "flipCurve", "rentalCurve",
 ] as const;
 export type GlobalKey = (typeof GLOBAL_KEYS)[number];
 

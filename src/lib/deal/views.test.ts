@@ -4,7 +4,7 @@ import { samples } from "../../../data/samples/load";
 import { parseSeed } from "../seed-data";
 import {
   calculateFlip, calculateRental, combineScores, evaluateListing, flagsFor, formatGap, FULL_VIEW, maxOffer, nearMiss, NEAR_MISS, P_FLIP, P_RENTAL,
-  qualifies, rankDeals, resolveInputs, scoreReturn, SIDES, stressTest, topDeals,
+  qualifies, rankDeals, resolveInputs, scoreReturn, SETTING_FIELDS, SIDES, stressTest, topDeals,
   type DealInputs, type HouseChanges, type Listing, type SettingsChanges, type View,
 } from ".";
 
@@ -317,10 +317,43 @@ describe("stress tests", () => {
 });
 
 describe("the score curves", () => {
-  it("are locked at 0.77 and 3.7, and the house score still uses them", () => {
+  it("start at 0.77 and 3.7, and the house score still uses them", () => {
     expect([P_FLIP, P_RENTAL]).toEqual([0.77, 3.7]);
     const { flip, rental, houseScore } = evaluateListing(byId("P021")).result;
     const scores = [scoreReturn(flip!.return!, 0.1, 0.77), scoreReturn(rental!.return!, 0.08, 3.7)];
     expect(houseScore).toBeCloseTo(combineScores(scores[0], scores[1], 0.3), 10);
+  });
+
+  const { flipCurve, rentalCurve } = SETTING_FIELDS;
+  const corners = [flipCurve.min, flipCurve.max].flatMap((flip) => [rentalCurve.min, rentalCurve.max].map((rental) => ({ flipCurve: flip, rentalCurve: rental })));
+
+  it("change scores and nothing else", () => {
+    for (const settings of corners) for (const l of everyHouse) {
+      const [before, after] = [evaluateListing(l), evaluateListing(l, settings)];
+      for (const [side, curve, minimum, typical] of [["flip", settings.flipCurve, 0.1, 0.05], ["rental", settings.rentalCurve, 0.08, 0.074]] as const) {
+        const [was, is] = [before.result[side], after.result[side]];
+        if (!was || !is || is.return === null) continue;
+        expect(is, l.id).toEqual({ ...was, score: scoreReturn(is.return, minimum, curve), marketScore: scoreReturn(is.return, typical, curve) });
+      }
+      expect(after.result.label, l.id).toBe(before.result.label);
+      expect(after.flags, l.id).toEqual(before.flags);
+    }
+  });
+
+  it("keep 50 at the minimum, and stay between 0 and 100, at both ends of their limits", () => {
+    for (const { min, max } of [flipCurve, rentalCurve]) for (const p of [min, max]) {
+      expect(scoreReturn(0.1, 0.1, p)).toBe(50);
+      for (const r of [-1, 0, 1e-9, 0.05, 1, 50]) {
+        expect(scoreReturn(r, 0.1, p)).toBeGreaterThanOrEqual(0);
+        expect(scoreReturn(r, 0.1, p)).toBeLessThanOrEqual(100);
+      }
+    }
+  });
+
+  it("never make two of the 30 listings tie, at both ends of their limits", () => {
+    for (const settings of corners) {
+      const scores = listings.map((l) => evaluateListing(l, settings).result.houseScore);
+      expect(new Set(scores).size, JSON.stringify(settings)).toBe(listings.length);
+    }
   });
 });

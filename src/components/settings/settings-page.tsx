@@ -9,10 +9,11 @@ import { SourceList } from "@/components/app/source-links";
 import { PageHeader, ReturnNote } from "@/components/app/states";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { P_FLIP, P_RENTAL, resolveSetting, SETTING_FIELDS, SIDES, STATE_NAMES, STATES, type SettingKey, type SettingsChanges, type Side } from "@/lib/deal";
+import { resolveSetting, SETTING_FIELDS, SIDES, STATE_NAMES, STATES, type SettingKey, type SettingsChanges, type Side } from "@/lib/deal";
 import { inputText } from "@/lib/field-text";
-import { COST_GROUPS, countChanged, SCORING_KEYS, SHOWN_KEYS, STATE_KEYS, stateKeys, TARGET_KEYS, TYPICAL_KEYS, WARNING_KEYS } from "./groups";
-import { LockedCurves, ScoreCurves } from "./score-curves";
+import { COST_GROUPS, countChanged, CURVE_KEYS, SCORING_KEYS, SHOWN_KEYS, STATE_KEYS, stateKeys, TARGET_KEYS, TYPICAL_KEYS, WARNING_KEYS } from "./groups";
+import { CurveLock } from "./curve-lock";
+import { ScoreCurves } from "./score-curves";
 import { SettingRow, SettingRows } from "./setting-row";
 
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
@@ -169,7 +170,10 @@ export function SettingsPage() {
   useOpenFromAddress();
   const available = deals.filter((deal) => deal.listing.status !== "Pending");
   const qualified = available.filter((deal) => deal.qualified).length;
-  const minimums = { flip: resolveSetting("flipTarget", settings).value, rental: resolveSetting("rentalTarget", settings).value };
+  const value = (key: SettingKey) => resolveSetting(key, settings).value;
+  const curves = { flip: value("flipCurve"), rental: value("rentalCurve") };
+  // Not saved, so the curves are locked again the next time this page opens.
+  const [locked, setLocked] = useState(true);
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -214,12 +218,12 @@ export function SettingsPage() {
               </p>
               <SettingRows keys={TYPICAL_KEYS} />
             </Disclosure>
-            <Disclosure id="scoring" title="Scoring model" summary={<Summary keys={SCORING_KEYS} text={`${P_FLIP} · ${P_RENTAL} locked`} />}>
+            <Disclosure id="scoring" title="Scoring model" summary={<Summary keys={[...CURVE_KEYS, ...SCORING_KEYS]} text={`${curves.flip} · ${curves.rental} ${locked ? "locked" : "unlocked"}`} />}>
               <p className="mb-2 max-w-prose text-sm text-muted-foreground">
                 Scores only decide the order of the list. They never change a profit, a return or what qualifies.
               </p>
-              <ScoreCurves minimums={minimums} />
-              <LockedCurves />
+              <ScoreCurves minimums={{ flip: value("flipTarget"), rental: value("rentalTarget") }} curves={curves} />
+              <CurveLock locked={locked} onChange={setLocked} />
               <SettingRows keys={SCORING_KEYS} />
             </Disclosure>
             <Disclosure title="Data sources and methods" summary="Every source">

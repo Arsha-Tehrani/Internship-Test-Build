@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Profit } from "@/components/app/profit";
 import { TargetBar } from "@/components/app/score";
 import { SIDE_TEXT } from "@/components/app/side-text";
-import { formatMoney, formatPercent, formatScore, SIDES, type Deal, type HouseKey } from "@/lib/deal";
+import { formatMoney, formatPercent, formatScore, P_FLIP, P_RENTAL, SIDES, type Deal, type HouseKey } from "@/lib/deal";
 import { breakEven, flipLines, marketScoreNote, rentalLines, targetText, whyNoScore, yearsToEqualFlip, type Line, type Side } from "./explain";
 
 type OnEdit = (key: HouseKey) => void;
@@ -98,7 +98,8 @@ export function MarketScores({ deal }: { deal: Deal }) {
 /** How the house score comes about. Kept away from the top of the page: the money decides, the score only sorts. */
 export function ScoreExplained({ deal }: { deal: Deal }) {
   const { houseScore } = deal.result;
-  const { k } = deal.resolved.inputs;
+  const { k, flipCurve, rentalCurve } = deal.resolved.inputs;
+  const ownCurves = flipCurve !== P_FLIP || rentalCurve !== P_RENTAL;
   return (
     <>
       <dl className="grid gap-x-12 md:grid-cols-3">
@@ -118,7 +119,7 @@ export function ScoreExplained({ deal }: { deal: Deal }) {
       </dl>
       <p className="mt-2 max-w-prose text-sm text-muted-foreground">
         Scores go up to 99 and only decide the order. Whether a house qualifies depends on its return alone, so two near misses can add up to more
-        than 50 without qualifying.
+        than 50 without qualifying.{ownCurves && " These scores use the curves you changed in Settings."}
       </p>
       <Link href="/settings#scoring" className="inline-flex min-h-11 items-center rounded font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring">
         See the score curves in Settings

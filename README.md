@@ -113,7 +113,7 @@ A return of zero or less scores 0. A house qualifies when either unrounded retur
 | IN | 0.76% | $2,869 |
 | MO | 0.89% | [$3,783](https://www.insurance.com/home-and-renters-insurance/home-insurance-unaffordable-states/) |
 
-The p values and the stress test percentages are also judgment calls.
+The p values and the stress test percentages are also judgment calls. The p values are locked in Settings, and unlocking them asks first.
 
 ## Tests
 

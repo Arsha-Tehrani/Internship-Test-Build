@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import {
   answer, answerKey, box, card, cardScore, disclosure, expectIds, expectSaved, field, idsIn, isPending, measure, open, openUnfolded, overview, pinned,
   refresh, score, scoreFor, test, unfold,
@@ -186,15 +186,143 @@ test("each state has its own tax and insurance", async ({ page }) => {
   }
 });
 
-test("the two curve values are shown and explained but locked", async ({ page }) => {
+const scoringModel = (page: Page) => disclosure(page, "Scoring model");
+const curveLock = (page: Page) => page.getByRole("switch", { name: "Lock the score curves" });
+const areYouSure = (page: Page) => page.getByRole("alertdialog", { name: "Are you sure you want to change these?" });
+
+async function unlockCurves(page: Page) {
+  await curveLock(page).click();
+  await areYouSure(page).getByRole("button", { name: "Yes, unlock" }).click();
+  await expect(areYouSure(page)).toHaveCount(0);
+  await expect(curveLock(page)).not.toBeChecked();
+}
+
+test("the two curve values are shown and explained but start locked", async ({ page }) => {
   await openUnfolded(page, "/settings");
-  const model = disclosure(page, "Scoring model");
+  const model = scoringModel(page);
+  await expect(curveLock(page)).toBeChecked();
   await expect(measure(model, "Flip sensitivity")).toHaveText("Locked at 0.77");
   await expect(measure(model, "Rental sensitivity")).toHaveText("Locked at 3.7");
   // Only the backup plan can be typed in, and only the chart has a slider.
   await expect(model.getByRole("textbox")).toHaveCount(1);
   await expect(model.getByRole("slider")).toHaveCount(1);
-  await expect(model.getByRole("button", { name: /unlock/i })).toHaveCount(0);
+});
+
+test("turning the lock off asks first, and saying no keeps it locked", async ({ page }) => {
+  await openUnfolded(page, "/settings");
+  for (const sayNo of [() => areYouSure(page).getByRole("button", { name: "Keep locked" }).click(), () => page.keyboard.press("Escape")]) {
+    await curveLock(page).click();
+    await expect(areYouSure(page)).toBeVisible();
+    // Still locked behind the question.
+    await expect(box(page, "Flip sensitivity")).toHaveCount(0);
+    await sayNo();
+    await expect(areYouSure(page)).toHaveCount(0);
+    await expect(curveLock(page)).toBeChecked();
+    await expect(curveLock(page)).toBeFocused();
+    await expect(box(page, "Flip sensitivity")).toHaveCount(0);
+  }
+});
+
+test("tapping the name works like tapping the switch", async ({ page }) => {
+  await openUnfolded(page, "/settings");
+  await page.getByText("Lock the score curves", { exact: true }).click();
+  await expect(areYouSure(page)).toBeVisible();
+});
+
+test("a tap next to the question doesn't answer it", async ({ page }) => {
+  await openUnfolded(page, "/settings");
+  await curveLock(page).click();
+  await expect(areYouSure(page)).toBeVisible();
+  await page.mouse.click(5, 5);
+  await expect(areYouSure(page)).toBeVisible();
+  await expect(box(page, "Flip sensitivity")).toHaveCount(0);
+});
+
+test("the lock works with only a keyboard, and starts on the safe answer", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Desktop only.");
+  await openUnfolded(page, "/settings");
+  await curveLock(page).focus();
+  await page.keyboard.press("Space");
+  await expect(areYouSure(page).getByRole("button", { name: "Keep locked" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(curveLock(page)).not.toBeChecked();
+  await expect(curveLock(page)).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(curveLock(page)).toBeChecked();
+});
+
+test("unlocked curves change the scores but not what qualifies, and lock again in one tap", async ({ page }) => {
+  await openUnfolded(page, "/settings");
+  await unlockCurves(page);
+  const model = scoringModel(page);
+  await model.getByRole("slider").fill("2");
+  await box(page, "Flip sensitivity").fill("1.5");
+  await box(page, "Rental sensitivity").fill("2");
+  // The chart follows while she types.
+  await expect(model.getByText(/^scores/)).toHaveText([`scores ${score(scoreFor(2, 1, 1.5))}`, `scores ${score(scoreFor(2, 1, 2))}`]);
+  await expect(page.getByText("12 of 25 available houses qualify.")).toBeVisible();
+
+  // No question this time, and the new values stay.
+  await curveLock(page).click();
+  await expect(curveLock(page)).toBeChecked();
+  await expect(areYouSure(page)).toHaveCount(0);
+  await expect(measure(model, "Flip sensitivity")).toHaveText("Locked at 1.5");
+  await expect(measure(model, "Rental sensitivity")).toHaveText("Locked at 2");
+  await expect(model.getByText("Changed. Default: 0.77")).toBeVisible();
+  await expect(model.locator("summary").first()).toContainText("2 changed");
+  await expectSaved(page);
+
+  // Saved, and worked out by the test itself with the formula in SCORING.md.
+  const { flipReturn, rentalReturn } = answer("P004");
+  const flip = scoreFor(flipReturn, 0.1, 1.5), rental = scoreFor(rentalReturn, 0.08, 2);
+  const [high, low] = [Math.max(flip, rental), Math.min(flip, rental)];
+  await openUnfolded(page, "/house/P004");
+  const how = disclosure(page, "How the score works");
+  await expect(measure(how, "Flip score")).toHaveText(score(flip));
+  await expect(measure(how, "Rental score")).toHaveText(score(rental));
+  await expect(measure(how, "House score")).toHaveText(score(high + (0.3 * (100 - high) * low) / 100));
+  await expect(how).toContainText("These scores use the curves you changed in Settings.");
+});
+
+test("leaving the page or a refresh locks the curves again and keeps the values", async ({ page }) => {
+  await openUnfolded(page, "/settings");
+  await unlockCurves(page);
+  await box(page, "Flip sensitivity").fill("1");
+  await expectSaved(page);
+  await refresh(page);
+  await unfold(page);
+  await expect(curveLock(page)).toBeChecked();
+  await expect(measure(scoringModel(page), "Flip sensitivity")).toHaveText("Locked at 1");
+
+  await unlockCurves(page);
+  await page.getByRole("link", { name: "Deals" }).first().click();
+  await expect(overview(page)).toBeVisible();
+  await page.getByRole("link", { name: "Settings" }).first().click();
+  await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+  await unfold(page);
+  await expect(curveLock(page)).toBeChecked();
+});
+
+test("a curve value that would break the scores is refused, and reset brings ours back", async ({ page }) => {
+  await openUnfolded(page, "/settings");
+  await unlockCurves(page);
+  const flip = field(page, "Flip sensitivity");
+  for (const [text, problem] of [["0", "Enter 0.25 to 2."], ["9", "Enter 0.25 to 2."], ["-1", "Enter 0.25 to 2."], ["abc", "Enter a number."]]) {
+    await box(page, "Flip sensitivity").fill(text);
+    await expect(flip.getByRole("alert")).toHaveText(problem);
+  }
+  await box(page, "Flip sensitivity").blur();
+  await expect(box(page, "Flip sensitivity")).toHaveValue("0.77");
+  await box(page, "Flip sensitivity").fill("1.2");
+  await flip.getByRole("button", { name: "Reset Flip sensitivity" }).click();
+  await expect(box(page, "Flip sensitivity")).toHaveValue("0.77");
+
+  // Restoring everything works while locked too, because it only goes back to our values.
+  await box(page, "Rental sensitivity").fill("5");
+  await curveLock(page).click();
+  await page.getByRole("button", { name: "Restore all defaults" }).click();
+  await expect(measure(scoringModel(page), "Rental sensitivity")).toHaveText("Locked at 3.7");
 });
 
 test("the score chart reads out real scores, by keyboard, pointer and table", async ({ page, isMobile }) => {

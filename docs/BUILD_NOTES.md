@@ -12,7 +12,7 @@ Decided with Arsha before building.
 
 | The prompt asked for | We did | Why |
 | --- | --- | --- |
-| Unlocking and editing the two curve values, 0.77 and 3.7 | They are visible, explained, charted and locked | Changing them changes what every score means. Over 30 combinations the top 3 was always the same three houses, in a different order |
+| A "Save and Lock" button and a draft with "Cancel" for the two curve values, 0.77 and 3.7 | A lock switch that asks before it turns off. Values save as she types, like everything else | One way of saving in the whole app. We first left unlocking out, then Arsha asked for the switch |
 | "Preferred strategy" | "Stronger option" | The app compares. It doesn't tell her to flip or rent |
 | "3.1 percentage points above minimum" for a 53.1% flip | 43.1 | With a 10% minimum the example in the prompt was wrong |
 
@@ -40,6 +40,8 @@ Decided with Arsha before building.
 | A closed row said "−$51,118 profit" | Screenshot. The same mistake as in draft 1, in a new place |
 | The stress test showed 8.0% as below an 8% minimum. It is 7.96% | Screenshot. It now says "Just below" |
 | The sources list repeated the same link for each of the five states | Screenshot |
+| The note about skipped rank numbers sat above ranks 1 and 2 when the skip was further down | Screenshot |
+| The lock switch had a hidden checkbox with no label | The test that every input has a label |
 
 The browser tests that checked the old layout were rewritten for the new one. Each earlier regression still has its test, at its new place. The answers they compare with still come from the answer key, not from the app.
 

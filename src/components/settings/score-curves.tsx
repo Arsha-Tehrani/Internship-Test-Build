@@ -1,31 +1,37 @@
 "use client";
 
-import { Lock } from "lucide-react";
 import { useId, useState } from "react";
 import { SIDE_TEXT } from "@/components/app/side-text";
-import { formatPercent, formatScore, MEETS_TARGET, P_FLIP, P_RENTAL, scoreReturn, SIDES, type Side } from "@/lib/deal";
+import { formatPercent, formatScore, MEETS_TARGET, scoreReturn, SIDES, type Side } from "@/lib/deal";
 
-const CURVES: Record<Side, { p: number; color: string; why: string }> = {
-  flip: { p: P_FLIP, color: "var(--chart-flip)", why: "Flip returns vary a lot from house to house, so the score climbs slowly and leaves room to tell a good flip from a great one." },
-  rental: { p: P_RENTAL, color: "var(--chart-rental)", why: "Rental returns sit close together, so a small difference moves the score a lot." },
-};
+const COLOR: Record<Side, string> = { flip: "var(--chart-flip)", rental: "var(--chart-rental)" };
 
 /** The real scoring function, with the return given as a multiple of the minimum. Shown up to 99, like everywhere else. */
-const scoreAt = (side: Side, ratio: number) => Math.min(99, scoreReturn(ratio, 1, CURVES[side].p));
+const scoreAt = (p: number, ratio: number) => Math.min(99, scoreReturn(ratio, 1, p));
 
 const MOST = 2.5;
 const W = 340, H = 206, LEFT = 28, RIGHT = 50, TOP = 10, BOTTOM = 38;
 const x = (ratio: number) => LEFT + (ratio / MOST) * (W - LEFT - RIGHT);
 const y = (score: number) => TOP + (1 - score / 100) * (H - TOP - BOTTOM);
-const path = (side: Side) =>
-  Array.from({ length: 101 }, (_, i) => (i / 100) * MOST).map((r, i) => `${i ? "L" : "M"}${x(r).toFixed(1)} ${y(scoreAt(side, r)).toFixed(1)}`).join("");
+const path = (p: number) =>
+  Array.from({ length: 101 }, (_, i) => (i / 100) * MOST).map((r, i) => `${i ? "L" : "M"}${x(r).toFixed(1)} ${y(scoreAt(p, r)).toFixed(1)}`).join("");
 
 const times = (ratio: number) => `${ratio.toFixed(2).replace(/\.?0+$/, "")}×`;
 
+/** Where each curve's name goes. Kept a line apart, because she can make the two curves end in the same place. */
+function nameHeights(curves: Record<Side, number>): Record<Side, number> {
+  const at = { flip: y(scoreAt(curves.flip, MOST)), rental: y(scoreAt(curves.rental, MOST)) };
+  const lower: Side = at.flip >= at.rental ? "flip" : "rental";
+  const upper: Side = lower === "flip" ? "rental" : "flip";
+  return { ...at, [lower]: Math.max(at[lower], at[upper] + 14) };
+}
+
 /** How a return turns into a score. Drag, hover or use the arrow keys to read any point. */
-export function ScoreCurves({ minimums }: { minimums: Record<Side, number> }) {
+export function ScoreCurves({ minimums, curves }: { minimums: Record<Side, number>; curves: Record<Side, number> }) {
   const [ratio, setRatio] = useState(1.5);
   const id = useId();
+  const names = nameHeights(curves);
+  const steeper = curves.rental > curves.flip ? "The rental curve is steeper." : curves.flip > curves.rental ? "The flip curve is steeper." : "Both curves are the same.";
   return (
     <figure className="max-w-md">
       <figcaption className="text-sm text-muted-foreground">How a return turns into a score, compared with your minimum</figcaption>
@@ -33,7 +39,7 @@ export function ScoreCurves({ minimums }: { minimums: Record<Side, number> }) {
         viewBox={`0 0 ${W} ${H}`}
         className="mt-1 w-full touch-pan-y text-[12px]"
         role="img"
-        aria-label="Line chart. Both curves cross a score of 50 where the return equals your minimum. The rental curve is much steeper than the flip curve."
+        aria-label={`Line chart. Both curves cross a score of 50 where the return equals your minimum. ${steeper}`}
         onPointerMove={(event) => {
           const box = event.currentTarget.getBoundingClientRect();
           const at = (((event.clientX - box.left) / box.width) * W - LEFT) / (W - LEFT - RIGHT);
@@ -59,9 +65,9 @@ export function ScoreCurves({ minimums }: { minimums: Record<Side, number> }) {
         <line x1={x(ratio)} x2={x(ratio)} y1={TOP} y2={H - BOTTOM} stroke="var(--foreground)" strokeOpacity={0.35} />
         {SIDES.map((side) => (
           <g key={side}>
-            <path d={path(side)} fill="none" stroke={CURVES[side].color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-            <circle cx={x(ratio)} cy={y(scoreAt(side, ratio))} r={4.5} fill={CURVES[side].color} stroke="var(--card)" strokeWidth={2} />
-            <text x={W - RIGHT + 5} y={y(scoreAt(side, MOST)) + 4} fill="var(--foreground)" fontWeight={500}>{SIDE_TEXT[side].name}</text>
+            <path d={path(curves[side])} fill="none" stroke={COLOR[side]} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+            <circle cx={x(ratio)} cy={y(scoreAt(curves[side], ratio))} r={4.5} fill={COLOR[side]} stroke="var(--card)" strokeWidth={2} />
+            <text x={W - RIGHT + 5} y={names[side] + 4} fill="var(--foreground)" fontWeight={500}>{SIDE_TEXT[side].name}</text>
           </g>
         ))}
       </svg>
@@ -76,7 +82,7 @@ export function ScoreCurves({ minimums }: { minimums: Record<Side, number> }) {
         max={MOST}
         step={0.05}
         value={ratio}
-        aria-valuetext={`${times(ratio)} your minimum. ${SIDES.map((side) => `${SIDE_TEXT[side].name} score ${formatScore(scoreAt(side, ratio))}`).join(", ")}`}
+        aria-valuetext={`${times(ratio)} your minimum. ${SIDES.map((side) => `${SIDE_TEXT[side].name} score ${formatScore(scoreAt(curves[side], ratio))}`).join(", ")}`}
         onChange={(event) => setRatio(Number(event.target.value))}
         className="h-11 w-full cursor-pointer rounded accent-primary outline-none focus-visible:ring-3 focus-visible:ring-ring"
       />
@@ -84,10 +90,10 @@ export function ScoreCurves({ minimums }: { minimums: Record<Side, number> }) {
         {SIDES.map((side) => (
           <div key={side}>
             <dt className="flex items-center gap-1.5">
-              <span aria-hidden className="h-0.5 w-4 rounded" style={{ background: CURVES[side].color }} />
+              <span aria-hidden className="h-0.5 w-4 rounded" style={{ background: COLOR[side] }} />
               {SIDE_TEXT[side].name}, {formatPercent(ratio * minimums[side])} return
             </dt>
-            <dd className="font-semibold">scores {formatScore(scoreAt(side, ratio))}</dd>
+            <dd className="font-semibold">scores {formatScore(scoreAt(curves[side], ratio))}</dd>
           </div>
         ))}
       </dl>
@@ -107,33 +113,12 @@ export function ScoreCurves({ minimums }: { minimums: Record<Side, number> }) {
             {[0.5, 0.75, 1, 1.25, 1.5, 2].map((r) => (
               <tr key={r} className="border-t text-right">
                 <th scope="row" className="py-1 text-left font-normal">{r === 1 ? "Your minimum" : `${times(r)} your minimum`}</th>
-                {SIDES.map((side) => <td key={side} className="py-1 font-medium">{formatScore(scoreAt(side, r))}</td>)}
+                {SIDES.map((side) => <td key={side} className="py-1 font-medium">{formatScore(scoreAt(curves[side], r))}</td>)}
               </tr>
             ))}
           </tbody>
         </table>
       </details>
     </figure>
-  );
-}
-
-/** Shown so she can see them, locked so a score always means the same thing. */
-export function LockedCurves() {
-  return (
-    <dl className="divide-y border-y">
-      {SIDES.map((side) => (
-        <div key={side} className="py-2.5">
-          <div className="flex items-center justify-between gap-3">
-            <dt className="font-medium">{SIDE_TEXT[side].name} sensitivity</dt>
-            <dd className="flex items-center gap-1.5 font-medium tabular-nums">
-              <Lock aria-hidden className="size-3.5 text-muted-foreground" />
-              <span className="sr-only">Locked at </span>
-              {CURVES[side].p}
-            </dd>
-          </div>
-          <dd className="max-w-prose text-sm text-muted-foreground">{CURVES[side].why} Our assumption.</dd>
-        </div>
-      ))}
-    </dl>
   );
 }

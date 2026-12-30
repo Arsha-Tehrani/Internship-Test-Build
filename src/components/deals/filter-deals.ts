@@ -159,8 +159,8 @@ export interface DealGroups {
   unscored: RankedDeal[];
   /** How many available houses qualify, how many more would if they weren't pending, and how many available ones have a flag. */
   counts: { qualified: number; pendingQualified: number; toVerify: number };
-  /** True when a pending match ranks above a featured house, so the featured ranks skip a number. */
-  skipsPending: boolean;
+  /** Where the featured ranks first skip a number because a pending match has it. */
+  skipsPending: "picks" | "closest" | null;
 }
 
 /** Every match ends up in exactly one group. The rank is among all houses in this view, before the ordinary filters. */
@@ -169,12 +169,15 @@ export function groupDeals(deals: readonly Deal[], state: ListState): DealGroups
   const top = topDeals(found);
   const rest = sortDeals(found.filter((deal) => !top.includes(deal)), state.sort);
   const scored = rest.filter((deal) => deal.rank !== null);
-  const lastTopRank = top.at(-1)?.rank ?? 0;
+  const picks = top.filter((deal) => deal.qualified);
+  const closest = top.filter((deal) => !deal.qualified);
+  const lastOf = (cards: RankedDeal[]) => cards.at(-1)?.rank ?? 0;
+  const skipped = (from: number, to: number) => scored.some((deal) => !isAvailable(deal) && deal.rank! > from && deal.rank! < to);
   const available = found.filter(isAvailable);
   return {
     total: found.length,
-    picks: top.filter((deal) => deal.qualified),
-    closest: top.filter((deal) => !deal.qualified),
+    picks,
+    closest,
     qualified: scored.filter((deal) => deal.qualified),
     below: scored.filter((deal) => !deal.qualified),
     unscored: rest.filter((deal) => deal.rank === null),
@@ -183,7 +186,7 @@ export function groupDeals(deals: readonly Deal[], state: ListState): DealGroups
       pendingQualified: found.filter((deal) => deal.qualified && !isAvailable(deal)).length,
       toVerify: available.filter((deal) => flagsFor(deal, state.strategy).length > 0).length,
     },
-    skipsPending: scored.some((deal) => !isAvailable(deal) && (deal.rank ?? 0) < lastTopRank),
+    skipsPending: skipped(0, lastOf(picks)) ? "picks" : skipped(lastOf(picks), lastOf(closest)) ? "closest" : null,
   };
 }
 

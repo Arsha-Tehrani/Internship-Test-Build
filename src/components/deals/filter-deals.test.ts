@@ -30,7 +30,7 @@ describe("groupDeals", () => {
     const g = groupDeals(ranked(), ANY);
     expect(ids(g.picks)).toEqual(["P021", "P023", "P004"]);
     expect(ids(g.qualified)[0]).toBe("P029");
-    expect(g.skipsPending).toBe(false);
+    expect(g.skipsPending).toBeNull();
   });
 
   it("puts P026 below the line even though its house score is over 50", () => {
@@ -56,8 +56,15 @@ describe("groupDeals", () => {
     const g = groupDeals(ranked({ edit: editOne("P023", { status: "Pending" }) }), ANY);
     expect(ids(g.picks)).toEqual(["P021", "P004", "P029"]);
     expect(g.picks.map((d) => d.rank)).toEqual([1, 3, 4]);
-    expect(g.skipsPending).toBe(true);
+    expect(g.skipsPending).toBe("picks");
     expect(ids(g.qualified)[0]).toBe("P023");
+  });
+
+  it("says so next to the houses where a rank is skipped, not above them", () => {
+    const g = groupDeals(ranked({}), { ...ANY, maxCash: 170_000 });
+    expect(g.picks.map((d) => d.rank)).toEqual([1, 2]);
+    expect(g.closest.map((d) => d.rank)).toEqual([5]);
+    expect(g.skipsPending).toBe("closest");
   });
 
   it("puts a house with no data on either side last, unranked", () => {
@@ -197,7 +204,7 @@ describe("filters", () => {
 
   it("handles no matches", () => {
     const g = groupDeals(ranked(), { ...ANY, minBeds: 9 });
-    expect(g).toMatchObject({ total: 0, picks: [], closest: [], qualified: [], below: [], unscored: [], skipsPending: false });
+    expect(g).toMatchObject({ total: 0, picks: [], closest: [], qualified: [], below: [], unscored: [], skipsPending: null });
   });
 
   it("takes its choices from the houses and keeps the chosen one", () => {

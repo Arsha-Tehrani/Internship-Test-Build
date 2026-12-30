@@ -10,6 +10,8 @@ export const COST_GROUPS = [
 
 export const WARNING_KEYS = ["flipWarning", "rentalWarning"] as const satisfies readonly SettingKey[];
 export const TYPICAL_KEYS = ["flipTypical", "rentalTypical"] as const satisfies readonly SettingKey[];
+/** Locked until she says yes to unlocking them. */
+export const CURVE_KEYS = ["flipCurve", "rentalCurve"] as const satisfies readonly SettingKey[];
 export const SCORING_KEYS = ["k"] as const satisfies readonly SettingKey[];
 
 export const stateKeys = (state: StateCode): SettingKey[] => [`taxRate.${state}`, `insurance.${state}`];
@@ -22,6 +24,7 @@ export const SHOWN_KEYS: SettingKey[] = [
   ...STATE_KEYS,
   ...WARNING_KEYS,
   ...TYPICAL_KEYS,
+  ...CURVE_KEYS,
   ...SCORING_KEYS,
 ];
 

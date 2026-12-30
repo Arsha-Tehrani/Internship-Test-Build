@@ -16,7 +16,7 @@ Draft 2 changed the words and the order, not the formulas: "target" is now "mini
 `S = 100 * (1 - 0.5 ^ (r ^ p))`, where `r = return / minimum`
 
 - 50 means the return equals the minimum. A return of zero or less scores 0.
-- p is fixed: **0.77** for flips, **3.7** for rentals. They never change with the minimum and are locked in Settings.
+- p is **0.77** for flips and **3.7** for rentals. They never change with the minimum. Settings keeps them locked, and Maya can unlock and change them (0.25 to 2, and 1 to 6).
 
 ## 3. House score
 
@@ -41,6 +41,7 @@ Same as step 2, but divided by the national typical instead of Maya's minimum: *
 | Minimum flip ROI | 10% |
 | Minimum annual rental return | 8% |
 | k | 0.3 |
+| p, flip and rental (locked) | 0.77, 3.7 |
 
 Maya can also change every cost estimate for a house.
 

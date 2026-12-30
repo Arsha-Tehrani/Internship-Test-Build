@@ -20,6 +20,8 @@ const houses = (n: number) => `${n} house${n === 1 ? "" : "s"}`;
 const STRATEGIES = [{ value: "both", text: "Both" }, { value: "flip", text: "Flip" }, { value: "rental", text: "Rental" }] as const;
 const KIND: Record<View["strategy"], string> = { both: "", flip: " as a flip", rental: " as a rental" };
 
+const PENDING_SKIPPED = "Pending houses can't be top picks, so their rank numbers are skipped here.";
+
 interface ListProps {
   groups: DealGroups;
   state: ListState;
@@ -72,7 +74,7 @@ function Featured({ groups, state, filtered, onPreview }: ListProps) {
   const notes = [
     filtered && count + closest.length < TOP_COUNT &&
       `Only ${count + closest.length} available ${count + closest.length === 1 ? "house matches" : "houses match"}.`,
-    skipsPending && "Pending houses can't be top picks, so their rank numbers are skipped here.",
+    skipsPending === "picks" && PENDING_SKIPPED,
   ].filter(Boolean);
 
   return (
@@ -97,6 +99,7 @@ function Featured({ groups, state, filtered, onPreview }: ListProps) {
               {count === 0 ? `, but ${closest.length === 1 ? "it comes" : "they come"} closest.` : "."}
               {counts.pendingQualified > 0 && count === 0 && ` ${houses(counts.pendingQualified)} would qualify but ${counts.pendingQualified === 1 ? "is" : "are"} pending.`}
               {count === 0 && notes.length > 0 && ` ${notes.join(" ")}`}
+              {skipsPending === "closest" && ` ${PENDING_SKIPPED}`}
             </p>
           </div>
           <Cards deals={closest} state={state} onPreview={onPreview} />

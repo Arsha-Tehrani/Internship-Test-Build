@@ -58,7 +58,11 @@ In this order:
 - **Advanced**, closed rows: warning levels, market benchmarks, scoring model, data sources and methods, restore defaults.
 - One line per value: name, number box, and an info button with the explanation, default and source, or "Our assumption". No sliders.
 - A changed value says so, shows its default and has a reset. "Restore all defaults" is last and has an Undo.
-- **Scoring model** shows both curves on a chart, k (editable), and the two p values. Those are visible and **locked, with no way to unlock them**. Changing them would change what every score means without changing whether a house is a good deal.
+- **Scoring model** shows both curves on a chart, k (editable), and the two p values behind a lock.
+  - The lock is a switch, on by default. Turning it off asks "Are you sure you want to change these?" and unlocks only on yes. Turning it back on never asks.
+  - It locks again when she leaves the page. Changed values stay in use and say "Changed" with our default next to them.
+  - Limits: 0.25 to 2 for flips, 1 to 6 for rentals. Lower and every house scores about 50. Higher and good houses tie at 100.
+  - They change scores and the order of the list, never a profit, a return or what qualifies.
 
 ### 5. Shortlist (`/shortlist`) and compare (`/compare`)
 - Save or remove from any card, row, preview or house page. Survives refresh and redeploy.

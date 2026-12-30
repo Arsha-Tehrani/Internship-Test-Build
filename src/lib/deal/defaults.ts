@@ -1,3 +1,4 @@
+import { P_FLIP, P_RENTAL } from "./score";
 import { STATES } from "./types";
 import type {
   CostKey, GlobalKey, HouseEstimateKey, HouseKey, SettingKey, SharedCostKey, StateCode, StateCostKey,
@@ -77,6 +78,17 @@ const GLOBAL_FIELDS: Record<GlobalKey, SettingField> = {
   rentalWarning: {
     label: "Rental warning level", help: "A rental return above this gets a flag to double-check it. It never changes the ranking.",
     unit: "percent", min: 0.01, max: 2, step: 0.005, value: 0.11, sources: [],
+  },
+  // Too low and every house scores about 50. Too high and good houses all reach 100 and tie. The limits stay clear of both.
+  flipCurve: {
+    label: "Flip sensitivity", help: "How fast the flip score moves away from 50 as the return moves away from your minimum. Higher is steeper.",
+    unit: "number", min: 0.25, max: 2, step: 0.01, value: P_FLIP, sources: [],
+    note: "Flip returns vary a lot from house to house, so ours climbs slowly and leaves room to tell a good flip from a great one.",
+  },
+  rentalCurve: {
+    label: "Rental sensitivity", help: "How fast the rental score moves away from 50 as the return moves away from your minimum. Higher is steeper.",
+    unit: "number", min: 1, max: 6, step: 0.1, value: P_RENTAL, sources: [],
+    note: "Rental returns sit close together, so in ours a small difference moves the score a lot.",
   },
 };
 

@@ -1,5 +1,5 @@
 import { qualifies } from "./qualify";
-import { combineScores, P_FLIP, P_RENTAL, scoreReturn } from "./score";
+import { combineScores, scoreReturn } from "./score";
 import type { DealInputs, DealLabel, DealResult, FlipResult, HouseKey, RentalResult } from "./types";
 
 type Needed<K extends keyof DealInputs> = Record<K, number>;
@@ -26,7 +26,7 @@ export const RENTAL_INPUTS = [
 ] as const satisfies readonly HouseKey[];
 
 export function calculateFlip(inputs: DealInputs): FlipResult | null {
-  const v = pick(inputs, [...FLIP_INPUTS, "flipTarget", "flipTypical"]);
+  const v = pick(inputs, [...FLIP_INPUTS, "flipTarget", "flipTypical", "flipCurve"]);
   if (!v) return null;
 
   const buyingCosts = v.price * v.buyingRate;
@@ -53,14 +53,14 @@ export function calculateFlip(inputs: DealInputs): FlipResult | null {
     profit,
     return: returnRate,
     qualified: qualifies(returnRate, v.flipTarget),
-    score: returnRate === null ? null : scoreReturn(returnRate, v.flipTarget, P_FLIP),
-    marketScore: returnRate === null ? null : scoreReturn(returnRate, v.flipTypical, P_FLIP),
+    score: returnRate === null ? null : scoreReturn(returnRate, v.flipTarget, v.flipCurve),
+    marketScore: returnRate === null ? null : scoreReturn(returnRate, v.flipTypical, v.flipCurve),
     maxOffer: Math.max(0, maxOffer),
   };
 }
 
 export function calculateRental(inputs: DealInputs): RentalResult | null {
-  const v = pick(inputs, [...RENTAL_INPUTS, "rentalTarget", "rentalTypical"]);
+  const v = pick(inputs, [...RENTAL_INPUTS, "rentalTarget", "rentalTypical", "rentalCurve"]);
   if (!v) return null;
 
   const buyingCosts = v.price * v.buyingRate;
@@ -90,8 +90,8 @@ export function calculateRental(inputs: DealInputs): RentalResult | null {
     cashIn,
     return: returnRate,
     qualified: qualifies(returnRate, v.rentalTarget),
-    score: returnRate === null ? null : scoreReturn(returnRate, v.rentalTarget, P_RENTAL),
-    marketScore: returnRate === null ? null : scoreReturn(returnRate, v.rentalTypical, P_RENTAL),
+    score: returnRate === null ? null : scoreReturn(returnRate, v.rentalTarget, v.rentalCurve),
+    marketScore: returnRate === null ? null : scoreReturn(returnRate, v.rentalTypical, v.rentalCurve),
     breakEvenYears: profit > 0 ? cashIn / profit : null,
     maxOffer: Math.max(0, maxOffer),
   };
