@@ -111,11 +111,39 @@ Playwright imitates a phone and is not a real one, so finish with a pass by hand
 
 **Changes suggested (proposed):**
 
-1. Keep Maya's own targets as the filter: a house stays if it meets at least one. The score ranks what is left.
+1. ~~Keep Maya's own targets as the filter.~~ Replaced by the update below: targets drive the score and nothing is cut.
 2. Divide flip profit by all cash put in, not only the purchase price, so repair-heavy houses don't look better than they are. The flip typical must then use the same basis.
 3. Treat financing the same way on both sides: all cash for the score, loans in the detail view.
 4. Call the 95-point level "exceptional", not "top 5%", until there is data behind it.
 5. Always show the real returns and dollars beside the score. Cap the displayed score at 99.
+
+### Update: Maya's targets drive the score (Arsha, Dec 30)
+
+Where this differs from the section above, this one wins. Full text in [Idea History](IDEA_HISTORY.md), entry 6.
+
+**Decided (Arsha):**
+- r = return / **Maya's target**. A score of 50 on the flip or rental means "meets my target".
+- No cutoff. A house below target scores lower but stays in the list.
+- Maya can change both targets and every cost estimate (repairs, resale value, rent, holding and so on). Any change rescores the houses.
+
+**Problem found in testing:** the pasted formula recalculates p from the target. For any return above the "top 5%" line, raising the target then *raises* the score. Flip return is on all cash put in here.
+
+| Flip target | P021 (48% flip), p recalculated | P021, p fixed at 0.77 |
+| --- | --- | --- |
+| 6% | 96.8 | 96.8 |
+| 10% | 97.4 | 90.3 |
+| 20% | 98.8 | 74.4 |
+| 30% | 100.0 | 63.1 |
+
+It also breaks when the target reaches 40% (flip) or 11% (rental), and gets extreme just below.
+
+**Fix (proposed):** keep p fixed at 0.77 for flips and 3.7 for rentals. Then a higher target always lowers scores, no target breaks the formula, and a 9% rental against a 10% target scores 37 instead of 13. The trade-off: "95" no longer lines up with 40% and 11%, two figures that had no source anyway.
+
+With fixed p, targets of 10% and 8%, and k = 0.3, the top 3 are P021 (99.5), P004 (95.6) and P023 (93.1). 13 of 25 houses meet at least one target. The first two places are steady. Third place moves between P023, P024, P001 and P029 as the targets change.
+
+**Narrowing the list without a cutoff (proposed):** pin the top 3, then draw a line in the list between houses that meet at least one target and those that don't. Add normal filters for city, price, beds and type. Base the line on the higher of the two scores, not the house score: two scores of 45 combine to 52.
+
+**Default targets (proposed):** 10% flip, 8% rental.
 
 ### Earlier scoring idea (superseded, kept for the decision log)
 
@@ -198,7 +226,7 @@ Published property tax rates mostly describe owner-occupied homes. Investors usu
 
 ## Open questions
 
-1. **House score:** accept the five suggested changes to the 0 to 100 model? What should Maya's default filter targets be?
+1. **House score:** keep p fixed? Default targets of 10% flip and 8% rental? Measure flip return on all cash put in, with loans left out of both scores?
 2. **Financing:** does Maya pay cash by default, with a mortgage as an option? (Suggested: yes.)
 3. **Adjusted estimates:** do Maya's changes re-rank the list and stay saved? (Suggested: yes, with a visible "adjusted" label and a reset.)
 4. **Suspicious data:** hide it, lower its rank, or show it with a "verify this" flag? (Suggested: flag it.)

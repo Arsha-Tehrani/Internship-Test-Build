@@ -117,3 +117,56 @@ The model text was pasted in by Arsha and reads like the output of another AI ch
 >
 >
 > Okay, this is the new calculation I want to do for aggregating the two scores and calculating the scores themselves, because it makes it more dynamic, more realistic, and more prone to personal interjection by Maya or whoever uses this. What are your thoughts on this?
+
+---
+
+## Entry 6: Targets replace the national averages, no cutoff (Dec 30, 2026)
+
+As in entry 5, the model text is pasted from another AI chat. Arsha's own words are the last paragraph.
+
+> Yes, exactly. If a 7% flip should score lower but stay in the running, **replace the national average with your target**. That fits what you want better than the cutoff, so drop the minimums.
+>
+> $$
+> r = \frac{\text{your return}}{\text{your target}}
+> \qquad
+> p = \frac{\ln(4.32)}{\ln(\text{top 5\%} \div \text{your target})}
+> $$
+>
+> The rest of the formula stays the same:
+>
+> $$
+> S = 100 \times \left(1 - \left(\tfrac{1}{2}\right)^{r^{\,p}}\right)
+> $$
+>
+> You have the roles right: r compares your return to the baseline, and p uses the top 5% to set how much credit beating it deserves. Because p depends on the target too, it has to update when the target does. In a spreadsheet, that happens automatically.
+>
+> With a 10% flip target, p becomes about 1.06:
+>
+> | Flip return | Score |
+> |---|---|
+> | 0% or less | 0 |
+> | 5% | 28 |
+> | **7%** | **38** |
+> | **10% (target)** | **50** |
+> | 15% | 65 |
+> | 20% | 76 |
+> | 40% (top 5%) | 95 |
+>
+> So your 7% house scores 38. It's below your standard, but it can still rank first if everything else is worse. **50 now means "meets my target"** instead of "typical deal", so if your top-ranked house scores under 50, it's the best available but still short of what you wanted.
+>
+> **Two rules for setting targets**
+> 1. **Set both targets so you'd be equally happy hitting either one.** A 50 on the flip and a 50 on the rental are treated as equally good. If you raise only the flip target, flip scores drop and rentals look better by comparison.
+> 2. **Keep each target well below its top 5% return** (40% for flips, 11% for rentals). At or above that line the formula breaks, and just below it the scores get extreme. With a 10% rental target, for example, a 9% rental would score only about 13.
+>
+> **Your settings are now:**
+>
+> | Setting | If left blank |
+> |---|---|
+> | Flip target | 6% (national typical) |
+> | Rental target | 7.4% (national typical) |
+> | k | 0.3 |
+>
+> What rental return would make you as happy as a 10% flip? That's your rental target, and then the model is fully set.
+>
+>
+> Okay, this is what we have come up with to get rid of that disparity. So she still has to choose her own profit margins, and then obviously she can still set her own expected values for the repairers, estimates, rents, holding cost if she wants. So she still has the option for setting all the costs, but now she can also set her own profit targets too, which would rescore the houses.
