@@ -2,7 +2,7 @@
 
 Ranks houses by how good a deal they are, so an investor who both flips and rents knows where to look first.
 
-**Live URL:**
+**Live URL:** https://internshipbuild.vercel.app
 **Track:** 1, Investor Marketplace
 **Video walkthrough:**
 
@@ -120,14 +120,16 @@ npm run typecheck
 npm test                     # math, saving and database tests
 npx playwright install chromium webkit
 npm run build && npm run test:e2e   # about 2 minutes
-npm run test:e2e:neon        # the same, on the database in .env.local
+npm run test:e2e:neon        # the same, on the development database in .env.local
+npm run test:e2e:live        # the same, on the deployed site
 ```
 
 - **Math:** all 30 listings match `data/expected-results.json`, which separate Python code produced (`scripts/make_expected.py`).
 - **Samples:** 300 invented houses in `data/samples/1`: great, good, average, weak, losing, suspicious and broken ones. Every number is checked against the same Python answer key, and the pages are tested with all of them loaded. A sample is made once and kept. `python scripts/make_sample.py 2` adds a new one, and the tests then run on both. They never go into the real database.
 - **Database:** run on a real Postgres inside the test process. No credentials needed.
 - **Browser:** run against a production build on desktop Chrome, iPhone (WebKit) and Android (Chromium), with a local stand-in for Neon, so it needs no credentials and leaves nothing behind.
-- **Browser, on Neon:** the same tests on the real database. At the end it deletes what its own test visitors saved, and nothing else. Run it before a release.
+- **Browser, on Neon:** the same tests on the real development database. At the end it deletes what its own test visitors saved, and nothing else. Run it before a release. It refuses to start if `DATABASE_URL` is the live site's database.
+- **Browser, live:** the same tests on the deployed site, with the same cleanup. Needs `LIVE_DATABASE_URL`. Run it after a deploy.
 - **Regressions:** `e2e/regressions.spec.ts` covers mistakes that once got past every test. Each one was checked by putting the mistake back and watching the test fail.
 
 ## AI usage
