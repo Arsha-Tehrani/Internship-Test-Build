@@ -85,6 +85,8 @@ Playwright imitates a phone and is not a real one, so finish with a pass by hand
 
 - Maya sets her own flip and rental targets. Changing them rescores every house and filters out the ones that miss.
 
+> **The final model is in [SCORING.md](SCORING.md). Everything on scoring below is history.**
+
 ### Current scoring model: 0 to 100 (Arsha, Dec 30)
 
 **Decided (Arsha):** replaces the target-based score below. Full text in [Idea History](IDEA_HISTORY.md), entry 5.
@@ -226,7 +228,7 @@ Published property tax rates mostly describe owner-occupied homes. Investors usu
 
 ## Open questions
 
-1. **House score:** keep p fixed? Default targets of 10% flip and 8% rental? Measure flip return on all cash put in, with loans left out of both scores?
+1. **House score:** settled, see [SCORING.md](SCORING.md). Still open: does the market score go on the card or in the detail view?
 2. **Financing:** does Maya pay cash by default, with a mortgage as an option? (Suggested: yes.)
 3. **Adjusted estimates:** do Maya's changes re-rank the list and stay saved? (Suggested: yes, with a visible "adjusted" label and a reset.)
 4. **Suspicious data:** hide it, lower its rank, or show it with a "verify this" flag? (Suggested: flag it.)

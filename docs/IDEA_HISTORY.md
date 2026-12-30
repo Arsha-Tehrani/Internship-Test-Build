@@ -170,3 +170,73 @@ As in entry 5, the model text is pasted from another AI chat. Arsha's own words 
 >
 >
 > Okay, this is what we have come up with to get rid of that disparity. So she still has to choose her own profit margins, and then obviously she can still set her own expected values for the repairers, estimates, rents, holding cost if she wants. So she still has the option for setting all the costs, but now she can also set her own profit targets too, which would rescore the houses.
+
+---
+
+## Entry 7: Final scoring model (Dec 30, 2026)
+
+> # Final scoring model
+>
+> ## 1. Calculate each return
+> $$
+> \text{Flip return} = \frac{\text{resale value} - \text{selling costs} - \text{cash in}}{\text{cash in}}
+> $$
+>
+> $$
+> \text{Rental return} = \frac{\text{yearly rent} - \text{vacancy} - \text{operating costs}}{\text{cash in}}
+> $$
+>
+> - **What it does:** shows what each option earns on the money put in.
+> - **Cash in** is purchase, repairs, and buying costs, plus holding costs for a flip.
+> - **Loans are left out**, so you're judging the house, not the financing.
+>
+> ## 2. Score each return
+> $$
+> S = 100 \times \left(1 - \left(\tfrac{1}{2}\right)^{r^{\,p}}\right)
+> \qquad
+> r = \frac{\text{return}}{\text{target}}
+> $$
+>
+> - **What it does:** turns each return into a 0–100 score, where **50 means it meets the target**.
+> - **r** is how the return compares to Maya's target.
+> - **p** is how spread out returns are for that type. It's fixed at **0.77 for flips** and **3.7 for rentals**.
+> - A return of zero or less scores 0.
+>
+> ## 3. Combine them into a house score
+> $$
+> \text{House score} = H + k \times (100 - H) \times \frac{L}{100}
+> $$
+>
+> - **What it does:** starts with the better option (H), then adds a bonus for the backup (L).
+> - A bad backup never lowers the score.
+> - **k** is how much a backup matters.
+>
+> ## 4. Calculate the market score
+> - **What it does:** shows how good the deal is nationally, whatever her targets are.
+> - Use the step 2 formula, but divide by the national typical: **5% for flips, 7.4% for rentals**.
+>
+> ## What Maya can change
+>
+> | Setting | Default |
+> |---|---|
+> | Flip target | 10% |
+> | Rental target | 8% |
+> | k | 0.3 |
+>
+> ## Example: 20% flip, 9% rental
+> - **Flip score:** 69
+> - **Rental score:** 66
+> - **House score:** 69 + 0.3 × 31 × 0.66 ≈ **75**
+> - **Market score (flip):** 87
+>
+> ## What to do with the results
+> - **Rank** houses by house score and pin the top 3.
+> - **Draw the line** at "meets at least one target", meaning **H is 50 or more**. Don't use the house score for this, because the backup bonus can push a house past 50 when neither option meets its target.
+> - **Keep everything visible.** Houses that miss both targets go below the line.
+> - **Show the market score** next to the house score, but never rank by it.
+> - **Flag returns that look too good**, such as flips over 40% or rentals over 11%, so she checks the inputs.
+>
+> The p values, the 5% flip typical, k, and the default targets are estimates or judgment calls, so label them as assumptions in the build. The score narrows the list; it doesn't replace checking a house before buying.
+>
+>
+> Okay, how are these final changes? Do you have any opinions on them? How are these final changes? Do you have any opinions on them or no?
