@@ -240,3 +240,9 @@ As in entry 5, the model text is pasted from another AI chat. Arsha's own words 
 >
 >
 > Okay, how are these final changes? Do you have any opinions on them? How are these final changes? Do you have any opinions on them or no?
+
+---
+
+## Entry 8: Card layout and settings (Dec 30, 2026)
+
+> Okay, two things. One, for databases, what's the benefit of using those against something more like regular, like SQL? Just quick question on that. And then the second question was, I want the scores of each house to be the biggest thing in that card, Under it, we can have one flip profit or flip score, one rental score, and then our suggestion is like the one highlighted or bolded, whatever it is. And then when you click on it, we can get the explanations, the averages we assumed, yada yada yada. She can tweak the averages in that, but we also need like a setting section for this whole thing. Maybe she wants to set default targets for everything. That's where she does it. Whether that's her own targets, whether that is, well, the estimated repairs and all that is more of a her thing, per house. Based on what she sees, what she knows about that house in that area. So those are not going to be in the main settings. But things like national averages, national targets, we set them based on our research, and we note them, but she can change them. Are both those two good?

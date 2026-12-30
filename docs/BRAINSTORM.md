@@ -226,6 +226,21 @@ Published property tax rates mostly describe owner-occupied homes. Investors usu
 - **Cash-on-cash:** yearly cash flow / cash Maya actually put in. Same as cap rate here if she pays all cash.
 - **Break-even years:** cash put in / yearly cash flow.
 
+## Card and settings (Arsha, Dec 30)
+
+**Decided (Arsha):**
+- The house score is the biggest thing on the card. Flip and rental sit under it, with the stronger one highlighted.
+- Clicking a card opens the explanations and the averages we assumed, which Maya can change for that house.
+- A Settings page holds what applies to every house: her targets, and the researched averages, each with its source.
+- Repairs and other house-specific estimates are changed on the house, not in Settings.
+
+**Proposed:**
+- Show dollars and score together under the house score, e.g. "Flip $108k, 90" and "Rental $29k a year, 99".
+- Label the highlighted one "Stronger option", since we decided not to tell Maya whether to flip or rent.
+- Order of priority: a change on the house beats Settings, and Settings beats our researched default. Changing Settings never overwrites a change made on a house.
+- Every changed value shows an "adjusted" label and a reset.
+- p stays out of Settings and is explained in the app.
+
 ## Open questions
 
 1. **House score:** settled, see [SCORING.md](SCORING.md). Still open: does the market score go on the card or in the detail view?
