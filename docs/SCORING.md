@@ -38,12 +38,12 @@ Maya can also change every cost estimate for a house.
 
 ## Display rules
 
-- Rank by house score, using unrounded values. Pin the top 3. Pending listings can't be in the top 3 (proposed).
+- Rank by house score, using unrounded values. Pin the top 3. Pending listings can't be in the top 3.
 - Draw the "meets at least one target" line where **H >= 50**, not house score >= 50.
 - Nothing is hidden. Houses that miss both targets sit below the line.
 - Flag flips over 40% and rentals over 11%. Say which inputs to check.
-- Proposed: market score goes in the detail view, one per tab, not on the card.
-- Proposed: show the score as a whole number, never higher than 99.
+- Market score goes in the detail view, one per tab, not on the card.
+- Show the score as a whole number, never higher than 99.
 
 ## Assumptions to label in the app
 
@@ -64,4 +64,4 @@ Flip return is for the whole project, not per year. Rental return is per year an
 | Market score for a 20% flip | 86.7 |
 | Market score for a 9% rental | 76.1 |
 | Raising a target, return above 0 | score always goes down |
-| P015 (placeholder costs) | house score 50.7 but below the line, because H is 47.7 |
+| P026 with the defaults in SPEC.md | house score 50.6 but below the line, because H is 43.8 |

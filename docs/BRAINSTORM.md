@@ -1,5 +1,7 @@
 # Brainstorm: Track 1, Investor Marketplace
 
+> **This file is history.** Build from [SPEC.md](SPEC.md) and [SCORING.md](SCORING.md). Where they differ from anything here, they win.
+
 Working notes, not the decision log. Settled choices get moved to the decision log later.
 
 Status labels: **Decided** (agreed), **Proposed** (suggested, not agreed yet), **Open** (needs an answer).
@@ -31,7 +33,7 @@ Maya flips some houses and rents out others. About 40 listings arrive each week,
 - **Proposed:** Deploy a bare version in the first hour, so it can be checked on a real phone from the start.
 - **Reminder:** Save the AI history from every thread and subagent as we go.
 
-## Stack (all proposed)
+## Stack (decided Dec 30)
 
 | Piece | Pick | Why |
 | --- | --- | --- |
