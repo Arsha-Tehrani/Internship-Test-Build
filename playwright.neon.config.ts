@@ -10,6 +10,7 @@ export default defineConfig({
   ...base,
   // These need a database that is broken on purpose, or full of invented houses.
   testIgnore: ["bad-data.spec.ts", "samples.spec.ts"],
+  globalSetup: "./e2e/support/check-neon.ts",
   globalTeardown: "./e2e/support/clean-neon.ts",
   webServer: {
     command: `npx next start --port ${APP_PORT}`,

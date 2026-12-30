@@ -38,6 +38,7 @@ Choices made while building, what broke, and what caught it.
 **Browser tests**
 - `npm run test:e2e` runs the real production build and the real Neon driver, against a local Postgres that answers like Neon (`e2e/support/`). It needs no credentials or internet, and each of its 300 or so visitors would otherwise leave rows in the shared database.
 - `npm run test:e2e:neon` runs the same tests on the real Neon database, on another port. Each test notes its visitor id, and the end of the run deletes the rows of those visitors only. Run it before a release, or after changing a query or the schema.
+- `npm run test:e2e:live` runs the same tests on the deployed site. The live site uses Neon's production branch and local work uses the development branch.
 - `bad-data.spec.ts` runs only on the stand-in. It uses two more copies of the app: one where three houses miss a value, one where the database is down. We can't break the real one to test that.
 - The 300 houses in `data/samples/1` are invented and stay fixed, so a changed result means the app changed. `scripts/make_sample.py` picks the returns it wants and works back to a price, resale value and rent. The answers come from `make_expected.py`, run unchanged. For the 15 houses with a missing or negative value, which that script can't handle, the sample script blanks the side that needs it, following SPEC.md.
 - The app records a browser timing mark, `app-ready`, when it starts reacting to input. The tests wait for it.
@@ -93,6 +94,7 @@ Not covered by a test, because they are about how the work was done and not abou
 
 | Mistake | Caught by |
 | --- | --- |
+| `.env.local` held the production database, not development, so the early Neon tests ran on production. Nothing was lost, because each run deletes only its own visitors and no real visitor had used it yet | Comparing Neon branch ids before going live. Tests now refuse to start on the live database |
 | The tester's first run had 139 failures, mostly from a stray space in one helper | Reading the error messages |
 | Three tests could pass by luck | Running them many times |
 | After the saving fix, 26 tests timed out. The helper that decides when a page is ready relied on React internals and got stuck, though the page worked | A script that checked the page itself: helper stuck 10 of 20 times, page right 20 of 20 |
