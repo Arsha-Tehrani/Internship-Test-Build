@@ -1,0 +1,126 @@
+import { expect, test, type Page } from "@playwright/test";
+import {
+  allHouses, answer, box, card, expectIds, expectSaved, idsIn, open, pinned, property, rankedIds, rankOf, refresh, showFilters,
+} from "./helpers";
+
+type House = (typeof allHouses)[number];
+
+async function choose(page: Page, choices: Record<string, string>) {
+  await showFilters(page);
+  let count = 0;
+  for (const [label, option] of Object.entries(choices)) {
+    await page.getByLabel(label, { exact: true }).selectOption(option);
+    // Like a person: see the result before choosing the next. The last test here covers quicker changes.
+    await expect(page.getByRole("button", { name: /^Filters/, includeHidden: true })).toHaveText(`Filters (${++count})`);
+  }
+}
+
+/** The right houses, the right three on top, no pending house on top, and rank numbers from the full list. */
+async function expectMatches(page: Page, matches: (house: House) => boolean) {
+  const ids = rankedIds.filter((id) => matches(property(id)));
+  expect(ids.length, "this filter should match something").toBeGreaterThan(0);
+  await expect(page.getByText(`Showing ${ids.length} of 30 houses`)).toBeVisible();
+  await expect.poll(async () => (await idsIn(page)).sort()).toEqual([...ids].sort());
+  await expectIds(pinned(page), ids.filter((id) => answer(id).status !== "Pending").slice(0, 3));
+  await expect(pinned(page)).toHaveAccessibleName(/match/);
+  for (const id of ids) await expect(card(page, id).getByText(`Rank ${rankOf(id)}`, { exact: true })).toBeVisible();
+}
+
+const cases: { name: string; choices: Record<string, string>; matches: (house: House) => boolean }[] = [
+  { name: "city", choices: { City: "Atlanta, GA" }, matches: (h) => h.city === "Atlanta" },
+  { name: "lowest price", choices: { "Lowest price": "200000" }, matches: (h) => h.list_price >= 200000 },
+  { name: "highest price", choices: { "Highest price": "150000" }, matches: (h) => h.list_price <= 150000 },
+  { name: "beds", choices: { Beds: "4" }, matches: (h) => h.beds >= 4 },
+  { name: "property type", choices: { "Property type": "Townhouse" }, matches: (h) => h.property_type === "Townhouse" },
+  {
+    name: "all of them together",
+    choices: { City: "Atlanta, GA", "Lowest price": "100000", "Highest price": "200000", Beds: "4", "Property type": "Single Family" },
+    matches: (h) => h.city === "Atlanta" && h.list_price >= 100000 && h.list_price <= 200000 && h.beds >= 4 && h.property_type === "Single Family",
+  },
+];
+
+for (const { name, choices, matches } of cases) {
+  test(`filter by ${name}, then clear`, async ({ page }) => {
+    await open(page, "/");
+    await choose(page, choices);
+    await expectMatches(page, matches);
+    await page.getByRole("button", { name: "Clear filters" }).click();
+    await expect(page.getByRole("article")).toHaveCount(30);
+    await expect(pinned(page)).toHaveAccessibleName("Look at these 3 first");
+    await expectIds(pinned(page), ["P021", "P023", "P004"]);
+  });
+}
+
+test("no matches says so and offers to clear", async ({ page }) => {
+  await open(page, "/");
+  await choose(page, { City: "Memphis, TN", Beds: "5" });
+  await expect(page.getByRole("heading", { name: "No houses match your filters" })).toBeVisible();
+  await expect(page.getByRole("article")).toHaveCount(0);
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page.getByRole("article")).toHaveCount(30);
+});
+
+test("when only pending houses match, none is pinned and they stay in the list", async ({ page }) => {
+  await open(page, "/");
+  // Houston townhouses: only P009, which is pending.
+  await choose(page, { City: "Houston, TX", "Property type": "Townhouse" });
+  await expectIds(page, ["P009"]);
+  await expect(pinned(page)).toHaveCount(0);
+  await expect(page.getByText(/No top picks for these filters/)).toBeVisible();
+  await expect(card(page, "P009")).toContainText("Pending");
+});
+
+test("pending houses stay out of the pinned matches after a settings change", async ({ page }) => {
+  await open(page, "/settings");
+  await box(page, "Flip target").fill("25");
+  await expectSaved(page);
+  await open(page, "/");
+  await choose(page, { City: "Atlanta, GA" });
+  await expect(page.getByText("Showing 7 of 30 houses")).toBeVisible();
+  const top = await idsIn(pinned(page));
+  expect(top).toHaveLength(3);
+  expect(top.filter((id) => property(id).status === "Pending")).toEqual([]);
+});
+
+test("filters survive a refresh and coming back from a house", async ({ page }) => {
+  await open(page, "/");
+  await choose(page, { "Property type": "Duplex" });
+  const shown = page.getByText("Showing 5 of 30 houses");
+  await expect(shown).toBeVisible();
+  await refresh(page);
+  await expect(shown).toBeVisible();
+  await page.getByRole("link", { name: property("P029").address }).click();
+  await expect(page).toHaveURL(/\/house\/P029$/);
+  await page.goBack();
+  await expect(shown).toBeVisible();
+});
+
+test("filters changed in quick succession are all kept", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "iphone", "It happens in every browser, but only the iPhone project shows it on every run.");
+  await open(page, "/");
+  await showFilters(page);
+  // Whether one gets lost depends on timing, so this tries many times with almost no gap.
+  const lost = await page.evaluate(async () => {
+    const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+    const selects = [...document.querySelectorAll<HTMLSelectElement>("main select")];
+    const wanted = ["Atlanta, GA", "100000", "200000", "4", "Single Family"];
+    const change = (select: HTMLSelectElement, value: string) => {
+      select.value = value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    const problems: string[] = [];
+    for (let round = 0; round < 40; round++) {
+      for (const [i, select] of selects.entries()) {
+        change(select, wanted[i]);
+        await wait((round % 2) * 5);
+      }
+      await wait(150);
+      const kept = selects.map((select) => select.value);
+      if (kept.join() !== wanted.join()) problems.push(`gap ${(round % 2) * 5}ms kept only: ${kept.filter(Boolean).join(", ")}`);
+      [...document.querySelectorAll<HTMLButtonElement>("main button")].find((button) => button.textContent === "Clear filters")?.click();
+      await wait(100);
+    }
+    return problems;
+  });
+  expect(lost).toEqual([]);
+});
