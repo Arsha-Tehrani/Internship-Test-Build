@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import {
-  answer, box, card, cardScore, expectSaved, field, measure, money, open, panel, percent, property, refresh, row, score, slider, summary, typeInto,
+  answer, box, card, cardScore, expectSaved, field, measure, money, open, panel, percent, property, refresh, row, score, slider, summary, typeInto, test,
 } from "./helpers";
 
 const LABELS: Record<string, string> = { both: "Works both ways", flip: "Flip only", rental: "Rental only", neither: "Misses both targets" };

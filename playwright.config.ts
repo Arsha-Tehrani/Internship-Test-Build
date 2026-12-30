@@ -1,33 +1,24 @@
 import { pathToFileURL } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
+import { APP_PORT, DB_PORT, DOWN_PORT, GAPS_PORT } from "./e2e/support/ports";
 
-const port = Number(process.env.PORT ?? 3100);
-const dbPort = Number(process.env.LOCAL_DB_PORT ?? port + 1000);
-
-/** Set E2E_REAL_DB=1 to use the DATABASE_URL in .env.local instead of the local stand-in. */
-const useRealDb = process.env.E2E_REAL_DB === "1";
-
-const localDb = {
-  command: "npx tsx e2e/support/local-db.ts",
-  url: `http://127.0.0.1:${dbPort}`,
-  env: { LOCAL_DB_PORT: String(dbPort) },
-  reuseExistingServer: false,
-};
-
-const app = {
+/** One copy of the app. local-db.ts looks at the database name to decide what to answer. */
+const app = (port: number, database: string) => ({
   command: `npx next start --port ${port}`,
-  url: `http://localhost:${port}`,
-  env: useRealDb
-    ? undefined
-    : {
-        DATABASE_URL: "postgresql://test:test@db.local-db.test/test",
-        LOCAL_DB_PORT: String(dbPort),
-        NODE_OPTIONS: `--import=${pathToFileURL("e2e/support/use-local-db.mjs")}`,
-      },
+  // The outage copy shows an error page on every address, so wait for a plain file instead.
+  url: `http://localhost:${port}/favicon.ico`,
+  env: {
+    DATABASE_URL: `postgresql://test:test@db.local-db.test/${database}`,
+    LOCAL_DB_PORT: String(DB_PORT),
+    NODE_OPTIONS: `--import=${pathToFileURL("e2e/support/use-local-db.mjs")}`,
+  },
   reuseExistingServer: false,
-};
+});
 
-/** Runs against a production build. Run `npm run build` first. */
+/**
+ * Runs against a production build. Run `npm run build` first.
+ * Uses a local stand-in for Neon. playwright.neon.config.ts runs the same tests on the real one.
+ */
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
@@ -35,11 +26,21 @@ export default defineConfig({
   workers: 6,
   forbidOnly: !!process.env.CI,
   reporter: [["list"], ["html", { open: "never" }]],
-  use: { baseURL: `http://localhost:${port}`, screenshot: "only-on-failure" },
+  use: { baseURL: `http://localhost:${APP_PORT}`, screenshot: "only-on-failure" },
   projects: [
     { name: "desktop-chrome", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
     { name: "iphone", use: { ...devices["iPhone 15"] } },
     { name: "android", use: { ...devices["Pixel 7"] } },
   ],
-  webServer: useRealDb ? app : [localDb, app],
+  webServer: [
+    {
+      command: "npx tsx e2e/support/local-db.ts",
+      url: `http://127.0.0.1:${DB_PORT}`,
+      env: { LOCAL_DB_PORT: String(DB_PORT) },
+      reuseExistingServer: false,
+    },
+    app(APP_PORT, "normal"),
+    app(GAPS_PORT, "gaps"),
+    app(DOWN_PORT, "down"),
+  ],
 });

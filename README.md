@@ -120,11 +120,14 @@ npm run typecheck
 npm test                     # math, saving and database tests
 npx playwright install chromium webkit
 npm run build && npm run test:e2e   # about 2 minutes
+npm run test:e2e:neon        # the same, on the database in .env.local
 ```
 
 - **Math:** all 30 listings match `data/expected-results.json`, which separate Python code produced (`scripts/make_expected.py`).
 - **Database:** run on a real Postgres inside the test process. No credentials needed.
-- **Browser:** run against a production build on desktop Chrome, iPhone (WebKit) and Android (Chromium), with a local stand-in for Neon. Set `E2E_REAL_DB=1` to use the database in `.env.local` instead.
+- **Browser:** run against a production build on desktop Chrome, iPhone (WebKit) and Android (Chromium), with a local stand-in for Neon, so it needs no credentials and leaves nothing behind.
+- **Browser, on Neon:** the same tests on the real database. At the end it deletes what its own test visitors saved, and nothing else. Run it before a release.
+- **Regressions:** `e2e/regressions.spec.ts` covers mistakes that once got past every test. Each one was checked by putting the mistake back and watching the test fail.
 
 ## AI usage
 

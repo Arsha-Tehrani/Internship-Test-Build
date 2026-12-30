@@ -1,0 +1,68 @@
+import { expect } from "@playwright/test";
+import { answer, answerKey, box, card, cardScore, expectSaved, idsIn, open, pinned, property, refresh, saveToShortlist, score, summary, test } from "./helpers";
+import { DOWN_PORT, GAPS_PORT } from "./support/ports";
+
+/** Two things the seed data and a healthy database never show. See support/local-db.ts. */
+
+test.describe("when a listing misses a value", () => {
+  test.use({ baseURL: `http://localhost:${GAPS_PORT}` });
+
+  test("the side that needs it says so and the other side still has its score", async ({ page }) => {
+    await open(page, "/");
+    await expect(card(page, "P021").getByText("Flip Needs data")).toBeVisible();
+    await expect(card(page, "P021").getByRole("img", { name: new RegExp(`^Rental score: ${score(answer("P021").rentalScore)} `) })).toBeVisible();
+    await expect(card(page, "P023").getByText("Rental Needs data")).toBeVisible();
+    await expect(card(page, "P023").getByRole("img", { name: new RegExp(`^Flip score: ${score(answer("P023").flipScore)} `) })).toBeVisible();
+  });
+
+  test("with neither side scored it goes last, unranked and never pinned", async ({ page }) => {
+    await open(page, "/");
+    await expect(page.getByRole("article")).toHaveCount(answerKey.length);
+    await expect(card(page, "P004").getByText("Not ranked")).toBeVisible();
+    await expect(cardScore(page, "P004")).toHaveText("Needs data");
+    expect((await idsIn(page)).at(-1)).toBe("P004");
+    expect(await idsIn(pinned(page))).not.toContain("P004");
+  });
+
+  test("no page shows NaN or Infinity, or lets 'Needs data' break onto two lines", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await saveToShortlist(page, ["P021", "P023", "P004"]);
+    for (const path of ["/", "/house/P021", "/house/P023", "/house/P004", "/shortlist"]) {
+      await open(page, path);
+      await expect(page.locator("main")).toContainText("Needs data");
+      await expect(page.locator("main")).not.toContainText(/NaN|Infinity|undefined|null/);
+      const lines = await page.getByTestId("house-score").getByText("Needs data").evaluateAll((all) =>
+        all.map((text) => new Set([...text.getClientRects()].map((line) => line.top)).size));
+      for (const count of lines) expect(count).toBe(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    }
+  });
+
+  test("filling in the missing value scores the house, and it is saved", async ({ page }) => {
+    await open(page, "/house/P021");
+    await expect(page.getByText("This value is missing. Enter your own to score the house.")).toBeVisible();
+    await box(page, "Resale value").fill(String(property("P021").arv_estimate));
+    await expect(page.getByTestId("house-score")).toHaveText(score(answer("P021").houseScore));
+    await expect(summary(page)).not.toContainText("Needs data");
+    await expectSaved(page);
+    await refresh(page);
+    await expect(page.getByTestId("house-score")).toHaveText(score(answer("P021").houseScore));
+  });
+});
+
+test.describe("when the database is down", () => {
+  test.use({ baseURL: `http://localhost:${DOWN_PORT}` });
+
+  for (const path of ["/", "/house/P021", "/settings", "/shortlist"]) {
+    test(`${path} says what happened and offers to try again`, async ({ page }) => {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1, name: "We couldn't load the houses" })).toBeVisible();
+      // Nothing about the database itself, which could give away where it is.
+      expect(await page.content()).not.toMatch(/local-db|postgres|the database is down/i);
+      const reloaded = page.waitForEvent("load");
+      await page.getByRole("button", { name: "Try again" }).click();
+      await reloaded;
+      await expect(page.getByRole("heading", { level: 1, name: "We couldn't load the houses" })).toBeVisible();
+    });
+  }
+});

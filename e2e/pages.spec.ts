@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
-import { allHouses, box, card, expectSaved, open, panel, property, saveToShortlist, shortlistButton, slider } from "./helpers";
+import { expect, type Page } from "@playwright/test";
+import { allHouses, box, card, expectSaved, open, panel, property, saveToShortlist, shortlistButton, slider, test } from "./helpers";
 
 const PAGES = { Deals: "/", "filtered Deals": "/?type=Duplex", "a good house": "/house/P021", "a losing house": "/house/P010", Settings: "/settings", Shortlist: "/shortlist", "an unknown house": "/house/NOPE" };
 

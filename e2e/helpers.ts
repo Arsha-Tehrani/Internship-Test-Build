@@ -1,6 +1,15 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, test as base, type Locator, type Page } from "@playwright/test";
 import answers from "../data/expected-results.json";
 import properties from "../data/properties.json";
+import { rememberVisitor } from "./support/neon-visitors";
+
+/** Playwright's test. In a run against Neon it also notes who the visitor was, for the cleanup. */
+export const test = base.extend({
+  context: async ({ context }, provide) => {
+    await provide(context);
+    await rememberVisitor(context);
+  },
+});
 
 /** Expected values come from the answer key and the raw listings, never from the app's own code. */
 export const answerKey = answers.listings;

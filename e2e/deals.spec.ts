@@ -1,7 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import {
   aboveLine, answer, answerKey, belowLine, box, card, cardScore, expectIds, expectSaved, idsIn, money, open, pinned, property,
-  rankedIds, rankOf, score, shortlistButton,
+  rankedIds, rankOf, score, shortlistButton, test,
 } from "./helpers";
 
 const pending = answerKey.filter((a) => a.status === "Pending").map((a) => a.id);

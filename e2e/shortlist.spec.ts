@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { answer, expectSaved, money, open, percent, property, refresh, saveToShortlist, score, shortlistButton } from "./helpers";
+import { expect } from "@playwright/test";
+import { answer, expectSaved, money, open, percent, property, refresh, saveToShortlist, score, shortlistButton, test } from "./helpers";
 
 const compareBox = (page: Parameters<typeof open>[0], id: string) => page.getByRole("checkbox", { name: `Compare ${property(id).address}` });
 

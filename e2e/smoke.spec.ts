@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./helpers";
 
 test("the home page shows all 30 houses", async ({ page }) => {
   await page.goto("/");

@@ -1,6 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import {
-  allHouses, answer, box, card, expectIds, expectSaved, idsIn, open, pinned, property, rankedIds, rankOf, refresh, showFilters,
+  allHouses, answer, box, card, expectIds, expectSaved, idsIn, open, pinned, property, rankedIds, rankOf, refresh, showFilters, test,
 } from "./helpers";
 
 type House = (typeof allHouses)[number];

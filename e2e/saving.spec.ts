@@ -1,5 +1,6 @@
-import { expect, test } from "@playwright/test";
-import { box, expectSaved, open, refresh, saveStatus, shortlistButton, slider } from "./helpers";
+import { expect } from "@playwright/test";
+import { box, expectSaved, open, refresh, saveStatus, shortlistButton, slider, test } from "./helpers";
+import { rememberVisitor } from "./support/neon-visitors";
 
 for (const [name, fail] of [["the server fails", 500], ["the connection drops", 0]] as const) {
   test(`when ${name} it says so, and retry saves the change`, async ({ page }) => {
@@ -131,5 +132,6 @@ test("two visitors can't see each other's changes", async ({ page, browser }) =>
   const [theirs] = await context.cookies();
   expect(mine).toMatchObject({ name: "visitor_id", httpOnly: true, sameSite: "Lax" });
   expect(mine.value).not.toBe(theirs.value);
+  await rememberVisitor(context);
   await context.close();
 });

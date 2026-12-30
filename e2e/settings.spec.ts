@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import {
-  answer, answerKey, box, card, cardScore, expectIds, expectSaved, field, idsIn, measure, open, pinned, refresh, score, scoreFor, slider,
+  answer, answerKey, box, card, cardScore, expectIds, expectSaved, field, idsIn, measure, open, pinned, refresh, score, scoreFor, slider, test,
 } from "./helpers";
 
 test("changing a target changes the scores and survives a refresh", async ({ page }) => {

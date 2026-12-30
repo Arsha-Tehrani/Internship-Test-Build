@@ -36,7 +36,9 @@ Choices made while building, what broke, and what caught it.
 - "Reset everything on this page" has an Undo instead of a confirmation box.
 
 **Browser tests**
-- They run the real production build and the real Neon driver, against a local Postgres that answers like Neon (`e2e/support/`). No credentials needed. `E2E_REAL_DB=1` uses the real database.
+- `npm run test:e2e` runs the real production build and the real Neon driver, against a local Postgres that answers like Neon (`e2e/support/`). It needs no credentials or internet, and each of its 300 or so visitors would otherwise leave rows in the shared database.
+- `npm run test:e2e:neon` runs the same tests on the real Neon database, on another port. Each test notes its visitor id, and the end of the run deletes the rows of those visitors only. Run it before a release, or after changing a query or the schema.
+- `bad-data.spec.ts` runs only on the stand-in. It uses two more copies of the app: one where three houses miss a value, one where the database is down. We can't break the real one to test that.
 - The app records a browser timing mark, `app-ready`, when it starts reacting to input. The tests wait for it.
 
 ## How the work was split
@@ -77,6 +79,14 @@ These are the ones that mattered. The math was right from the first run. Saving 
 | The 4th "Compare" box was marked disabled although it answered a tap | A browser script |
 | Phone cards were too tall, a disabled button looked active, and labels sat a few pixels off | Screenshots |
 | Two agents wrote logs to the same temporary folder, and one read the other's test results as its own | The folder path in the output. It ran everything again |
+
+### Tests added later for mistakes that every test had missed
+
+The nine from the independent tester got tests when they were fixed. The smaller ones, found by eye, by review or by a script, did not until we were asked why. They now have 28 browser tests and 3 unit tests (`e2e/regressions.spec.ts`, `e2e/bad-data.spec.ts`, `tests/unit/`).
+
+To check the new tests, we put the mistakes back in a separate copy of the app. All 31 failed. In four of them another mistake got in the way of the check we cared about, so we took that one out and ran them again. They failed for the right reason.
+
+Not covered by a test, because they are about how the work was done and not about the app: the Vitest install conflict, two agents sharing a log folder, and the test helper that got stuck.
 
 ### Mistakes in the tests
 
