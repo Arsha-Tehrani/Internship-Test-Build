@@ -67,6 +67,10 @@
   * {
     @apply border-border outline-ring/50;
   }
+  /* Keeps whatever has focus clear of the header and the phone navigation. */
+  html {
+    scroll-padding: 4.5rem 0 5.5rem;
+  }
   body {
     @apply bg-background font-sans text-foreground;
   }

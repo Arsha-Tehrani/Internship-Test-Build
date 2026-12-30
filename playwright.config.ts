@@ -31,9 +31,11 @@ const app = {
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
+  // More than this starves the app server on a 16-core machine, and tests time out for no real reason.
+  workers: 6,
   forbidOnly: !!process.env.CI,
   reporter: [["list"], ["html", { open: "never" }]],
-  use: { baseURL: `http://localhost:${port}`, trace: "retain-on-failure" },
+  use: { baseURL: `http://localhost:${port}`, screenshot: "only-on-failure" },
   projects: [
     { name: "desktop-chrome", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
     { name: "iphone", use: { ...devices["iPhone 15"] } },

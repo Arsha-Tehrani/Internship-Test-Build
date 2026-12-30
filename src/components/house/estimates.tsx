@@ -15,7 +15,7 @@ export const fieldId = (key: HouseKey) => `field-${key}`;
 
 /** Keeps a focused control clear of the site header, the summary strip and the phone navigation. */
 const FIELD_CLASS =
-  "-mx-3 rounded-lg px-3 py-2 focus-within:bg-muted/60 [&_button]:scroll-mt-40 [&_button]:scroll-mb-24 [&_input]:scroll-mt-40 [&_input]:scroll-mb-24";
+  "-mx-3 rounded-lg px-3 py-2 focus-within:bg-muted/60 [&_button]:scroll-mt-24 [&_input]:scroll-mt-24";
 
 function HouseField({ deal, houseKey, children }: { deal: Deal; houseKey: HouseKey; children?: React.ReactNode }) {
   const { setHouseValue, resetHouse } = useDeals();
@@ -49,7 +49,7 @@ export function Estimates({ deal }: { deal: Deal }) {
 
   return (
     <section aria-labelledby="estimates-title" className="rounded-xl border bg-card p-4 sm:p-5">
-      <h2 id="estimates-title" ref={heading} tabIndex={-1} className="scroll-mt-40 text-lg font-semibold outline-none">
+      <h2 id="estimates-title" ref={heading} tabIndex={-1} className="scroll-mt-24 text-lg font-semibold outline-none">
         Your estimates
       </h2>
       <p className="mt-1 text-sm text-muted-foreground">These start from the listing. Changes here only affect this house.</p>

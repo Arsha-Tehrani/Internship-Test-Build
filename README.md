@@ -43,7 +43,7 @@ src/app/           pages and the save API
 src/components/    app/ is shared, then one folder per page
 ```
 
-The server loads the 30 houses and the visitor's own changes once. After that all the math runs in the browser, so results are instant. Changes save about half a second after the last edit.
+The server loads the 30 houses and the visitor's own changes once. After that all the math runs in the browser, so results are instant. Changes save about half a second after the last edit, and are kept in the browser until the server confirms them.
 
 **Cost:** meant to fit the free plans of Vercel and Neon at this scale. Check the current limits before relying on that.
 
@@ -119,7 +119,7 @@ npm run lint
 npm run typecheck
 npm test                     # math, saving and database tests
 npx playwright install chromium webkit
-npm run build && npm run test:e2e
+npm run build && npm run test:e2e   # about 2 minutes
 ```
 
 - **Math:** all 30 listings match `data/expected-results.json`, which separate Python code produced (`scripts/make_expected.py`).
@@ -133,9 +133,8 @@ To be added: the AI log and the exported AI history.
 ## Known limitations
 
 - **No login.** Each browser gets a random id in a cookie. Clearing cookies loses the changes, and they don't follow her to another device.
-- **Two tabs.** Changing Settings, or the same house, in two open tabs keeps only the last save.
+- **Not tested on a real phone.** The iPhone tests use Playwright's WebKit, which is close to Safari but not the same.
 - **Tax and insurance are for ordinary homeowners.** Investors usually miss homestead tax breaks, and empty houses under repair often cost more to insure. Figures are per state, not per city, and tax is applied to the purchase price.
 - **No loans or income tax.** All profit is before both.
-- **Shortlist timing.** Pressing Shortlist twice very quickly and closing the page at that moment could keep the first press instead of the second.
 - **An unknown house** shows a clear message, but the server answers 200 instead of 404.
 - **The 30 listings are sample data.** There is no live feed.

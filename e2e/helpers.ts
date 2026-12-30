@@ -29,20 +29,11 @@ export const score = (value: number) => String(Math.min(99, Math.round(value)));
 export const scoreFor = (rate: number, target: number, p: number) => (rate <= 0 ? 0 : 100 * (1 - 0.5 ** ((rate / target) ** p)));
 
 /**
- * Waits until React has taken over every control, so a test's first edit counts.
+ * Waits until the page reacts to input, so a test's first edit counts.
  * Scripts arrive after the page is already visible. The saving tests cover typing before that.
  */
 async function ready(page: Page) {
-  await page.waitForFunction(() => {
-    type Fiber = { return: Fiber | null; stateNode: { current: Fiber } };
-    const controls = [...document.querySelectorAll("main h1, main input, main select, main button")];
-    return document.querySelector("main h1") !== null && controls.every((el) => {
-      const key = Object.keys(el).find((name) => name.startsWith("__reactFiber"));
-      let fiber = key ? (el as unknown as Record<string, Fiber>)[key] : null;
-      while (fiber?.return) fiber = fiber.return;
-      return fiber !== null && fiber.stateNode.current === fiber;
-    });
-  });
+  await page.waitForFunction(() => performance.getEntriesByName("app-ready").length > 0 && document.querySelector("main h1") !== null);
 }
 
 export async function open(page: Page, path: string) {

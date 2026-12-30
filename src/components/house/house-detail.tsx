@@ -128,7 +128,7 @@ function Flags({ deal }: { deal: RankedDeal }) {
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-sm text-muted-foreground">These don&apos;t change the score.</p>
+      <p className="mt-2 text-sm text-muted-foreground">The limits behind these are our own judgment calls, such as over 40% for a flip or 11% for a rental. They don&apos;t change the score.</p>
     </section>
   );
 }

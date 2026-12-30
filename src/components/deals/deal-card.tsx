@@ -75,7 +75,7 @@ export function DealCard({ deal, top = false }: { deal: RankedDeal; top?: boolea
       <div className={cn("col-span-3 min-w-0", !top && "lg:col-span-1")}>
         <h3 className="font-semibold">
           {/* The link covers the whole card. The shortlist button sits above it. */}
-          <Link href={`/house/${listing.id}`} className="outline-none after:absolute after:inset-0 after:rounded-xl">
+          <Link href={`/house/${listing.id}`} className="scroll-mt-44 scroll-mb-28 outline-none after:absolute after:inset-0 after:rounded-xl">
             {listing.address}
           </Link>
         </h3>

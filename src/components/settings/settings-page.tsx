@@ -25,7 +25,7 @@ const SECTIONS = [
 
 function Section({ id, children, intro }: { id: (typeof SECTIONS)[number]["id"]; intro: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-20 space-y-3">
+    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-2 space-y-3">
       <div className="max-w-prose space-y-1">
         <h2 id={`${id}-title`} className="text-xl font-semibold tracking-tight">
           {SECTIONS.find((section) => section.id === id)?.title}
@@ -199,7 +199,7 @@ export function SettingsPage() {
                 <li key={id}>
                   <a
                     href={`#${id}`}
-                    className="flex min-h-11 items-center rounded text-primary underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring"
+                    className="flex min-h-11 min-w-11 items-center rounded text-primary underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring"
                   >
                     {title}
                   </a>

@@ -7,6 +7,7 @@ function Slider({
   value,
   min = 0,
   max = 100,
+  step = 1,
   thumbLabel,
   thumbValueText,
   ...props
@@ -17,6 +18,9 @@ function Slider({
       ? defaultValue
       : [min, max]
 
+  // Page Up and Page Down move about a tenth of the way.
+  const largeStep = Math.max(step, Math.round((max - min) / 10 / step) * step)
+
   return (
     <SliderPrimitive.Root
       className={cn("data-horizontal:w-full data-vertical:h-full", className)}
@@ -25,6 +29,8 @@ function Slider({
       value={value}
       min={min}
       max={max}
+      step={step}
+      largeStep={largeStep}
       thumbAlignment="edge"
       {...props}
     >

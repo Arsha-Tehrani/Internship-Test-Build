@@ -9,6 +9,11 @@ export function loadListings(db: Db): Promise<Listing[]> {
   return db.select().from(listings).orderBy(asc(listings.id));
 }
 
+export async function loadAddress(db: Db, listingId: string): Promise<string | null> {
+  const [found] = await db.select({ address: listings.address }).from(listings).where(eq(listings.id, listingId));
+  return found?.address ?? null;
+}
+
 export async function loadVisitor(db: Db, visitorId: string): Promise<VisitorData> {
   const [settings, houses, shortlist] = await Promise.all([
     db.select().from(visitorSettings).where(eq(visitorSettings.visitorId, visitorId)),

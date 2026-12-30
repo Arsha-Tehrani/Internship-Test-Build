@@ -24,11 +24,65 @@ Choices made while building, what broke, and what caught it.
 **Saving**
 - The whole set of changes for Settings, or for one house, is sent on each save. A reset is the same call without that key.
 - Each save carries the time of the edit, and the server ignores one older than what it has. The browser also sends one save at a time per item.
+- A full reset stores an empty set instead of deleting the row. The row's time is what stops a late older save from bringing the old values back.
+- Every edit is also written to the browser's local storage at once, and marked when the server confirms it. This covers a refresh that beats the save, a save that failed, and other open tabs.
 - Closing or leaving the page sends any waiting save at once.
+
+**Pages**
+- Filters live in the page address, so the back button and a refresh keep them.
+- The Flip tab always opens first, so the page doesn't seem to favor one option.
+- "Most you can pay" is rounded down, so paying the amount shown really does reach the target. It can be $1 below the answer key's rounded figure.
+- The days listed hint changes at 30 and 60 days. That is our own rule of thumb and is not in the math.
+- "Reset everything on this page" has an Undo instead of a confirmation box.
+
+**Browser tests**
+- They run the real production build and the real Neon driver, against a local Postgres that answers like Neon (`e2e/support/`). No credentials needed. `E2E_REAL_DB=1` uses the real database.
+- The app records a browser timing mark, `app-ready`, when it starts reacting to input. The tests wait for it.
+
+## How the work was split
+
+One lead agent built the foundation and did the merging. Three agents then built the backend, the Deals and Settings pages, and the House and Shortlist pages, each in its own copy of the repo. A fifth agent, which wrote none of the code, tested the result and was asked to find what was wrong.
 
 ## What broke, and what caught it
 
-| What | Caught by | Fix |
+### Found by the independent tester, after 197 unit tests passed
+
+These are the ones that mattered. The math was right from the first run. Saving and typing were not.
+
+| What was wrong | Why | Fix |
 | --- | --- | --- |
-| Vitest would not install next to the generated Node types | npm's dependency check | Used the Node 24 types instead of forcing the install |
-| A blur effect on the sticky header would have trapped the phone navigation bar inside the header instead of at the bottom of the screen | Reading the code before the first run | Removed the blur |
+| A change made right before a refresh disappeared, and the next edit could wipe it for good | The new page read the database before the last save landed | Edits are kept in the browser until the server confirms them |
+| Typing "30k" in Repairs saved $30. Typing 99999999 as a price saved $999,999 | Every valid beginning was used while typing, and stayed when the rest was rejected | The value from before typing comes back |
+| Two open tabs wiped out each other's Settings, and both said "Saved" | Each tab sent its own full copy | Tabs now hear about each other's edits |
+| A number typed before the scripts loaded was shown but never used | Nothing read the box once the page came alive | It is picked up on load |
+| After typing a large price, dragging the slider made it run away from the finger | The slider's maximum shrank during the drag | It can grow but not shrink |
+| Keyboard focus hid behind the sticky header, and tab panels showed no focus mark | No scroll spacing, and the outline was turned off | Added both |
+| Page Up moved the price by $10 and sent property tax to its maximum | The slider library's default jump is 10 of anything | It now moves about a tenth of the range |
+| Two filters changed within about 50ms could lose one | The code read the address, which lagged behind | It reads its own latest value |
+| One link was 42px wide on phones | Short word | Minimum width of 44px |
+| The 40% and 11% flag limits were not labelled as judgment calls, which SCORING.md asks for | Missed when building | Added to the flags box |
+
+### Mistakes by the building agents
+
+| Mistake | Caught by |
+| --- | --- |
+| Vitest would not install next to the generated Node types | npm's dependency check. Used newer types instead of forcing it |
+| A blur effect on the sticky header would have trapped the phone navigation inside the header | Reading the code before the first run |
+| A check for a bad connection string could never fire, because the driver accepts any text | A failing test |
+| The function that hides the connection string in error messages could itself crash on an odd password | Re-reading. Fixed and tested |
+| Loading errors were caught so broadly that Next.js's own signal was logged as an error on every build | Build output |
+| The home page title lost the app name | A browser script |
+| The intro to Costs said every value was looked up, but utilities is our own assumption | Re-reading the page |
+| "−$7,361 loss" was a double negative, and cards and house pages worded losses differently | A screenshot, then reading both diffs side by side |
+| The 4th "Compare" box was marked disabled although it answered a tap | A browser script |
+| Phone cards were too tall, a disabled button looked active, and labels sat a few pixels off | Screenshots |
+| Two agents wrote logs to the same temporary folder, and one read the other's test results as its own | The folder path in the output. It ran everything again |
+
+### Mistakes in the tests
+
+| Mistake | Caught by |
+| --- | --- |
+| The tester's first run had 139 failures, mostly from a stray space in one helper | Reading the error messages |
+| Three tests could pass by luck | Running them many times |
+| After the saving fix, 26 tests timed out. The helper that decides when a page is ready relied on React internals and got stuck, though the page worked | A script that checked the page itself: helper stuck 10 of 20 times, page right 20 of 20 |
+| One drag test timed out because too many browsers ran at once | The log. It then passed 90 of 90 slider runs, and the suite now uses fewer at a time |

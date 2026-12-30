@@ -2,7 +2,7 @@
 
 import { X } from "lucide-react";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AdjustedBadge, LabelBadge, PendingBadge, VerifyBadge } from "@/components/app/badges";
 import { useDeals } from "@/components/app/deals-provider";
 import { HouseScore } from "@/components/app/score";
@@ -13,9 +13,12 @@ import { cn } from "@/lib/utils";
 import { CompareTable } from "./compare-table";
 import { chosenAfterRemoval, currentPicks, MAX_COMPARE, MIN_COMPARE, togglePick } from "./picks";
 
+/** Kept while the app is open, so opening a house and coming back doesn't lose her picks. */
+let lastChosen: string[] | null = null;
+
 export function Shortlist() {
   const { deals, shortlist, toggleShortlist } = useDeals();
-  const [chosen, setChosen] = useState<string[] | null>(null);
+  const [chosen, setChosen] = useState(lastChosen);
   /** The house she tried to add when there was no room. */
   const [refused, setRefused] = useState<string | null>(null);
   const [removed, setRemoved] = useState("");
@@ -25,6 +28,10 @@ export function Shortlist() {
   const savedIds = saved.map((deal) => deal.listing.id);
   const picks = currentPicks(savedIds, chosen);
   const picked = saved.filter((deal) => picks.includes(deal.listing.id));
+
+  useEffect(() => {
+    lastChosen = chosen;
+  }, [chosen]);
 
   const toggle = (id: string) => {
     const next = togglePick(picks, id);
@@ -57,7 +64,7 @@ export function Shortlist() {
               {saved.length} saved {saved.length === 1 ? "house" : "houses"}
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              <strong className="font-medium text-foreground">Score</strong> goes up to 99, and 50 means the return meets your target.
+              A flip or rental <strong className="font-medium text-foreground">score</strong> of 50 meets your target. The house score combines the two.
               {saved.length > MAX_COMPARE && (
                 <span id="compare-limit">
                   {" "}

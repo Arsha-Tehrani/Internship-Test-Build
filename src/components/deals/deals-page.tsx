@@ -2,7 +2,7 @@
 
 import { SlidersHorizontal } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDeals } from "@/components/app/deals-provider";
 import { Message, PageHeader } from "@/components/app/states";
 import { Button } from "@/components/ui/button";
@@ -25,21 +25,35 @@ function useFilters() {
   const query = useSearchParams().toString();
   const filters = useMemo(() => readFilters(new URLSearchParams(query)), [query]);
   const arrived = useRef(false);
+  /** What the filters should be. The address can lag behind for a moment. */
+  const latest = useRef(query);
+  /** Queries we put in the address that Next.js has not shown us yet. */
+  const written = useRef<string[]>([]);
+
+  const show = useCallback((next: string) => {
+    if (next === latest.current) return;
+    latest.current = lastQuery = next;
+    written.current.push(next);
+    showQuery(next);
+  }, []);
 
   useEffect(() => {
-    if (!arrived.current && query === "" && lastQuery !== "") showQuery(lastQuery);
-    else lastQuery = query;
+    const ours = written.current.lastIndexOf(query);
+    written.current.splice(0, ours + 1);
+    if (!arrived.current && query === "" && lastQuery !== "") show(lastQuery);
+    // Not ours, so it came from a link or the back button.
+    else if (ours === -1) latest.current = lastQuery = query;
     arrived.current = true;
-  }, [query]);
+  }, [query, show]);
 
   return {
     filters,
     change(next: Partial<Filters>) {
-      // Read the address itself, so two quick changes don't undo each other.
-      showQuery(writeFilters({ ...readFilters(new URLSearchParams(window.location.search)), ...next }));
+      // Not from the address, or two quick changes would undo each other.
+      show(writeFilters({ ...readFilters(new URLSearchParams(latest.current)), ...next }));
     },
     clear() {
-      showQuery("");
+      show("");
       // The button that was pressed is about to disappear, so give keyboard focus a place to go.
       document.getElementById("main")?.focus({ preventScroll: true });
     },
@@ -217,7 +231,8 @@ export function DealsPage() {
 
         {groups.total === 0 ? (
           <Message title="No houses match your filters" action={<Button onClick={clear}>Clear filters</Button>}>
-            Try a wider price range, or clear the filters to see all {houses(deals.length)}.
+            {filters.minPrice !== null || filters.maxPrice !== null ? "Try a wider price range, or clear" : "Clear"} the filters to see all{" "}
+            {houses(deals.length)}.
           </Message>
         ) : (
           <>
