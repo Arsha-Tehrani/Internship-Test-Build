@@ -55,20 +55,75 @@ Playwright imitates a phone and is not a real one, so finish with a pass by hand
 - P029 is a 4-bed duplex in 872 sq ft. P007 has 5 beds and 1 bath in 1,299 sq ft.
 - P021 has the largest spread and the highest rent yield (about 21% a year on price plus repairs, before expenses). It may be a great deal or a bad estimate.
 
+## Arsha's plan (from [Idea History](IDEA_HISTORY.md), entry 2)
+
+- **Cards:** each house is a card with flip profit and rental profit side by side.
+- **Top 3:** the system's picks are sorted first and impossible to miss.
+- **Flip math:** spread, minus closing, holding and selling costs, gives pre-tax profit. This is the first thing we rank on.
+- **Rental math:** price plus repairs is the cost. Rent minus vacancy, maintenance and other costs is the annual cash flow. Also show years to break even.
+- **Detail view:** a Flip tab and a Rental tab, each with a breakdown, an explanation and controls.
+- **Adjustable estimates:** a slider with a text box for every estimate. The listing's own numbers are the starting point.
+- **Days listed:** a sign of how negotiable the price is.
+- **Local context:** state or national averages, or nearby listings, to set closing, holding and vacancy costs.
+
+## Analysis of the plan (all proposed)
+
+- **Flip and rental profit use different units.** Flip is one-time, rental is per year. Label both clearly and never add or rank them against each other. Rank by Flip first, with a switch to Rental.
+- **Profit, margin and ROI are different.** Profit is dollars. Margin is profit / sale price. ROI is profit / cash put in. The ranking changes depending on which we use.
+- **Nearby listings can't set local rates.** 30 invented listings across 7 cities, with no sale history, no sold prices and no before/after condition. Use sourced state or national defaults that Maya can change.
+- **Days listed is not time to sell.** It is how long this unrepaired house has sat so far. Use it as a "room to negotiate" hint, not as a holding-time input. A long wait can also mean a hidden problem.
+- **Don't bake in a discount.** Show the most Maya can pay and still hit her target profit, next to the asking price.
+- **Many homes for sale does not mean high rental vacancy.** Use the Census rental vacancy rate.
+- **Missing rental costs:** property tax, insurance, property management, and the mortgage if there is one.
+
+### Test run on the 30 listings
+
+Placeholder assumptions, NOT final: buying costs 2% of price, selling costs 8% of ARV, 6-month hold, tax plus insurance 2.5% of price a year, $250 a month utilities, cash purchase. Rental: 8% vacancy, 8% management, 10% maintenance and big-ticket reserve. Cash-on-cash uses a 75% loan at 7% over 30 years. Pending listings left out.
+
+| Ranked by | 1st | 2nd | 3rd |
+| --- | --- | --- | --- |
+| Flip profit ($) | P021, $108k | P007, $89k | P029, $85k |
+| Flip ROI | P023, 51% | P021, 48% | P004, 37% |
+| Rental cap rate | P021, 13.4% | P004, 11.5% | P001 and P024, 10.7% |
+
+- P005 has a $53k spread and ends at about $200 profit. This is why the spread alone is not enough.
+- 6 of the 30 lose money as flips: P010, P014, P016, P018, P019, P030.
+- The ROI top 3 stayed the same in all 12 cases tried (4, 6 or 9 months; repairs +20%; ARV -10%). The dollar top 3 changed.
+
+### Starting points for defaults
+
+| Assumption | Figure | Source |
+| --- | --- | --- |
+| Buy-to-resale time | 151 days average, Q3 2026 | [ATTOM](https://www.attomdata.com/news/market-trends/flipping/q3-2026-home-flipping-report/) |
+| Rental vacancy, national | 7.6%, Q3 2026 | [Census via FRED](https://fred.stlouisfed.org/graph/?g=1slOZ) |
+| Rental vacancy, by state | To look up | [Census tables](https://www.census.gov/housing/hvs/data/rates.html) |
+| Property tax, Texas | 1.245% (owner-occupied) | [Fox 7 Austin, Census analysis](https://www.fox7austin.com/news/texas-ranks-9th-highest-us-property-tax-rates-according-new-study) |
+| Closing, selling, insurance, maintenance, management | To look up | |
+
+Published property tax rates mostly describe owner-occupied homes. Investors usually miss homestead exemptions, so their bill can be higher.
+
+## Glossary
+
+- **Spread:** ARV - price - repairs.
+- **Flip profit:** spread - buying, holding and selling costs. Before income tax.
+- **Flip ROI:** flip profit / total cash put in.
+- **NOI (net operating income):** yearly rent - vacancy - running costs. Leaves out the mortgage.
+- **Cap rate:** NOI / total cost of the property. Ignores financing. (Often quoted on price or market value alone; we include repairs and buying costs, so say so in the app.)
+- **Cash flow:** NOI - mortgage payments.
+- **Cash-on-cash:** yearly cash flow / cash Maya actually put in. Same as cap rate here if she pays all cash.
+- **Break-even years:** cash put in / yearly cash flow.
+
 ## Open questions
 
-1. **Ranking:** one combined top 3, or a switch between Flip and Rental? (Leaning: switch.)
-2. **Assumptions:** what defaults do we use for closing, holding and selling costs, vacancy, rental expenses and financing? Which can Maya change?
-3. **Suspicious data:** hide it, lower its rank, or show it with a "verify this" flag?
-4. **Pending listings:** hide by default, or show with a label?
-5. **Comparison:** which numbers does Maya need side by side?
-6. **Shortlist without a login:** one shared demo Maya, or a separate list per browser?
-7. **AI in the product:** do we want deal summaries, and how does Maya check them against the numbers?
-
-## Ideas
-
-Arsha's plan and new ideas go here.
+1. **Ranking metric for flips:** profit in dollars, or ROI? (Suggested: ROI with a minimum profit, and dollars shown large on the card.)
+2. **Financing:** does Maya pay cash by default, with a mortgage as an option? (Suggested: yes.)
+3. **Adjusted estimates:** do Maya's changes re-rank the list and stay saved? (Suggested: yes, with a visible "adjusted" label and a reset.)
+4. **Suspicious data:** hide it, lower its rank, or show it with a "verify this" flag? (Suggested: flag it.)
+5. **Pending listings:** hide by default, or show with a label? (Suggested: keep out of the top 3.)
+6. **Comparison:** which numbers does Maya need side by side?
+7. **Shortlist without a login:** one shared demo Maya, or a separate list per browser?
+8. **AI in the product:** do we want deal summaries, and how does Maya check them against the numbers?
 
 ## Parked
 
-Suggested to skip for the 24 hours: saved searches with alerts, admin view.
+Suggested to skip for the 24 hours: saved searches with alerts, admin view, live local market data.
