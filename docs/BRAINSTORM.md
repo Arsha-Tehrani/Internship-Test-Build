@@ -139,7 +139,7 @@ It also breaks when the target reaches 40% (flip) or 11% (rental), and gets extr
 
 **Fix (proposed):** keep p fixed at 0.77 for flips and 3.7 for rentals. Then a higher target always lowers scores, no target breaks the formula, and a 9% rental against a 10% target scores 37 instead of 13. The trade-off: "95" no longer lines up with 40% and 11%, two figures that had no source anyway.
 
-With fixed p, targets of 10% and 8%, and k = 0.3, the top 3 are P021 (99.5), P004 (95.6) and P023 (93.1). 13 of 25 houses meet at least one target. The first two places are steady. Third place moves between P023, P024, P001 and P029 as the targets change.
+With fixed p, targets of 10% and 8%, and k = 0.3, the top 3 are P021 (99.5), P004 (95.6) and P023 (93.1). 13 of 25 houses meet at least one target. Across the 7 target pairs tried, P021 is always first and P004 is always in the top 3. The remaining spot goes to P023 or P024.
 
 **Narrowing the list without a cutoff (proposed):** pin the top 3, then draw a line in the list between houses that meet at least one target and those that don't. Add normal filters for city, price, beds and type. Base the line on the higher of the two scores, not the house score: two scores of 45 combine to 52.
 
