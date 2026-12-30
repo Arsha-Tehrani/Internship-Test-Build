@@ -85,6 +85,40 @@ Playwright imitates a phone and is not a real one, so finish with a pass by hand
 
 - Maya sets her own flip and rental targets. Changing them rescores every house and filters out the ones that miss.
 
+### Current scoring model: 0 to 100 (Arsha, Dec 30)
+
+**Decided (Arsha):** replaces the target-based score below. Full text in [Idea History](IDEA_HISTORY.md), entry 5.
+
+- Each return becomes a 0 to 100 score: `100 * (1 - 0.5 ^ (r ^ p))`, where r = return / typical return. Break-even is 0, a typical deal is 50.
+- Flip: typical 6%, exceptional 40%, p = 0.77. Rental: typical 7.4%, exceptional 11%, p = 3.7.
+- House score = `H + k * (100 - H) * L / 100`. H is the higher score, L the lower, k = 0.3.
+- Both returns zero or negative: reject.
+
+**Checked:** both p values and the worked example (83, 76, 87) are right. The 7.4% matches the Q3 2026 average single-family cap rate from [Arbor and Chandan](https://www.credaily.com/briefs/single-family-rental-cap-rates-hit-7-4-as-rents-pick-up/), a net figure like ours. The 6%, 40% and 11% have no source yet.
+
+**Test on the 25 non-pending listings** (placeholder costs, all cash):
+
+| Rank | House | Flip return | Rental return | Flip score | Rental score | House score |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | P021 | 57% | 13.6% | 98.0 | 99.9 | 99.9 |
+| 2 | P023 | 60% | 9.4% | 98.3 | 80.9 | 98.7 |
+| 3 | P004 | 44% | 11.7% | 95.9 | 97.7 | 98.4 |
+
+- Same three houses on top in all 12 stress cases (repairs +20%, ARV down 5 or 10%, rent -10%).
+- The top is crowded: 9 of 25 score above 90.
+- The top 4 are identical, in the same order, for k from 0 to 0.5. So k is a weak control for Maya.
+- The rental score is steep. For P026, moving running costs by 5% of rent moves its rental score from 63 to 51 or 74.
+
+**Changes suggested (proposed):**
+
+1. Keep Maya's own targets as the filter: a house stays if it meets at least one. The score ranks what is left.
+2. Divide flip profit by all cash put in, not only the purchase price, so repair-heavy houses don't look better than they are. The flip typical must then use the same basis.
+3. Treat financing the same way on both sides: all cash for the score, loans in the detail view.
+4. Call the 95-point level "exceptional", not "top 5%", until there is data behind it.
+5. Always show the real returns and dollars beside the score. Cap the displayed score at 99.
+
+### Earlier scoring idea (superseded, kept for the decision log)
+
 **Method: score each strategy against its own target.** Arsha likes the approach. The quarter weight in step 3 is still **Proposed**.
 
 1. Flip score = flip ROI / target flip ROI (placeholder target 20%).
@@ -164,7 +198,7 @@ Published property tax rates mostly describe owner-occupied homes. Investors usu
 
 ## Open questions
 
-1. **House score:** keep the quarter weight? Are 20% flip ROI and 8% yearly rental return the right default targets?
+1. **House score:** accept the five suggested changes to the 0 to 100 model? What should Maya's default filter targets be?
 2. **Financing:** does Maya pay cash by default, with a mortgage as an option? (Suggested: yes.)
 3. **Adjusted estimates:** do Maya's changes re-rank the list and stay saved? (Suggested: yes, with a visible "adjusted" label and a reset.)
 4. **Suspicious data:** hide it, lower its rank, or show it with a "verify this" flag? (Suggested: flag it.)

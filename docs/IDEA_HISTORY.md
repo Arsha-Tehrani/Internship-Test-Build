@@ -27,3 +27,93 @@ New entries go at the bottom. Old entries are never edited.
 ## Entry 4: Adjustable targets that rescore and filter (Dec 29, 2026)
 
 > Okay, I like that. So essentially, we're adding a third piece of information that is, adjustable by Maya as she needs. Whatever her profit margin targets are, she can set those, and that'll essentially just rescore everything and also filter out whatever just doesn't meet her goal, which also satisfies the category for easily filtering out bad deals because we're not gonna go over 30 of them one by one. And okay, now we essentially give a profit margin for flipping. We give an annual profit margin for the rental, and then for the house, you said the stronger score plus a quarter of the weaker one. Can you explain to me why a quarter? Is that your way of aggregating these two scores together? And if so, why? But I like that method so far. So explain that to me and then I'll see what we got.
+
+---
+
+## Entry 5: New scoring model, 0 to 100 with k = 0.3 (Dec 30, 2026)
+
+The model text was pasted in by Arsha and reads like the output of another AI chat. That chat's history needs to go in the submission too.
+
+> Here's the full model as it stands, with k now set to 0.3.
+>
+> ## 1. Calculate the two returns
+>
+> $$
+> \text{Flip return} = \frac{\text{resale value} - \text{purchase} - \text{all other costs}}{\text{purchase price}}
+> $$
+>
+> $$
+> \text{Rental return} = \frac{\text{yearly rent} - \text{vacancy} - \text{operating costs}}{\text{purchase price} + \text{repairs}}
+> $$
+>
+> "All other costs" means repairs, holding, closing, selling, and financing. Leave the mortgage out of the rental return.
+>
+> ## 2. Turn each return into a 0–100 score
+>
+> $$
+> S = 100 \times \left(1 - \left(\tfrac{1}{2}\right)^{r^{\,p}}\right)
+> \qquad
+> r = \frac{\text{your return}}{\text{typical return}}
+> $$
+>
+> | | Typical return | Top 5% return | p |
+> |---|---|---|---|
+> | **Flip** | 6% | 40% | 0.77 |
+> | **Rental** | 7.4% | 11% | 3.7 |
+>
+> If a return is zero or negative, its score is 0. If both are, reject the house.
+>
+> **Why it works this way:** 0 is break-even, 50 is a typical deal, and 95 is roughly a top 5% deal. Each type is judged against its own market, so a flip and a rental can be compared.
+>
+> ## 3. Combine them
+>
+> $$
+> \text{House score} = H + k \times (100 - H) \times \frac{L}{100}
+> $$
+>
+> H is the higher score and L is the lower one. The best option sets the score, and the backup can only add to it. The better the best option is, the less the backup adds.
+>
+> ## How each number is picked
+>
+> | Number | Set by | When it changes |
+> |---|---|---|
+> | Typical return | National data | About once a year |
+> | Top 5% return | My estimate from national data | When better data turns up |
+> | p | Calculated from those two | Only when they change |
+> | **k** | **You (default 0.3)** | When your need for a backup changes |
+>
+> $$
+> p = \frac{\ln(4.32)}{\ln(\text{top 5\%} \div \text{typical})}
+> $$
+>
+> The rental typical is the most solid number. The flip typical is a rougher estimate, and both top 5% figures are the least certain.
+>
+> ## Choosing k
+>
+> k is the share of the remaining gap to 100 that a perfect backup would close. The default and the ranges are judgment calls, not taken from data.
+>
+> | k | Who it fits |
+> |---|---|
+> | 0 | You'll only ever do the best option |
+> | 0.15 | You're confident in plan A and could absorb a loss |
+> | **0.3** | **Default: a backup is useful but secondary** |
+> | 0.5 | You have thin reserves, an uncertain market, or really need a way out |
+>
+> I wouldn't go above 0.5, because the backup starts to count too much. **Choose k before looking at the houses, and use the same k for every house you compare.** Otherwise, you could adjust it until your favorite wins.
+>
+> ## Example
+>
+> A house with a 20% flip return and a 9% rental return scores 83 and 76:
+>
+> $$
+> 83 + 0.3 \times (100 - 83) \times \frac{76}{100} \approx 87
+> $$
+>
+> With k at 0 it would score 83, and with k at 0.5 it would score 89.
+>
+> The score ranks houses by projected returns. It doesn't show total dollars or how reliable your estimates are, so check both before buying. I'm not a financial advisor.
+>
+> Want me to build this as a spreadsheet, where you enter each house's numbers, set k in one cell, and get the ranking automatically?
+>
+>
+> Okay, this is the new calculation I want to do for aggregating the two scores and calculating the scores themselves, because it makes it more dynamic, more realistic, and more prone to personal interjection by Maya or whoever uses this. What are your thoughts on this?
