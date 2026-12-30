@@ -83,13 +83,25 @@ Playwright imitates a phone and is not a real one, so finish with a pass by hand
 - The app does not tell Maya to flip or to rent. It shows both, and she chooses.
 - Each house shows: one-time flip profit, yearly rental profit, years to break even, and years of rent to equal the flip profit.
 
-**Proposed method: score each strategy against its own target.**
+- Maya sets her own flip and rental targets. Changing them rescores every house and filters out the ones that miss.
+
+**Method: score each strategy against its own target.** Arsha likes the approach. The quarter weight in step 3 is still **Proposed**.
 
 1. Flip score = flip ROI / target flip ROI (placeholder target 20%).
 2. Rental score = yearly return on cost / target return (placeholder target 8%).
 3. House score = the stronger score + one quarter of the weaker one. Negative scores count as 0.
 
-A score of 1.0 means "meets Maya's target". The targets are hers to change. The quarter weight rewards a house that works both ways without punishing one that is excellent at only one. It is a judgment call, so show it in the app.
+On the flip and rental scores, 1.0 means "meets the target". The combined house score can pass 1.0 even when both sides miss (P008: 0.89 + 0.25 x 0.79 = 1.09), so **never filter on the house score**.
+
+**Filter rule (proposed):** keep a house if it meets at least one target. With 20% and 8% that keeps 11 of the 25 available houses. The other 14 stay reachable behind a "show the ones that missed" link, because the inputs are estimates.
+
+**Why stronger plus a quarter of the weaker:**
+- Maya can only do one thing with a house at a time, so the stronger option carries the score.
+- The weaker option is a backup plan, so it earns a bonus. The bonus can never be more than 25% of the stronger score.
+- A plain average would punish a great flip for being a poor rental.
+- 25% is a choice, not a formula from the industry. At about 30% P021 passes P023 for first. The top 3 houses are the same from 0% to 100%.
+
+The quarter weight rewards a house that works both ways without punishing one that is excellent at only one. It is a judgment call, so show it in the app.
 
 | Method | Verdict |
 | --- | --- |
@@ -152,7 +164,7 @@ Published property tax rates mostly describe owner-occupied homes. Investors usu
 
 ## Open questions
 
-1. **House score:** agree to the target method above? What targets should be the default?
+1. **House score:** keep the quarter weight? Are 20% flip ROI and 8% yearly rental return the right default targets?
 2. **Financing:** does Maya pay cash by default, with a mortgage as an option? (Suggested: yes.)
 3. **Adjusted estimates:** do Maya's changes re-rank the list and stay saved? (Suggested: yes, with a visible "adjusted" label and a reset.)
 4. **Suspicious data:** hide it, lower its rank, or show it with a "verify this" flag? (Suggested: flag it.)
