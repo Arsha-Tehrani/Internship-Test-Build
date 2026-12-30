@@ -1,29 +1,15 @@
-"use client";
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { PageLoading } from "@/components/app/states";
+import { DealsPage } from "@/components/deals/deals-page";
 
-import { useDeals } from "@/components/app/deals-provider";
-import { LabelBadge } from "@/components/app/badges";
-import { HouseScore, TargetBar } from "@/components/app/score";
-import { ShortlistButton } from "@/components/app/shortlist-button";
-import { PageHeader } from "@/components/app/states";
+// The "%s | Deal Ranker" template in the layout does not reach a page in the same folder.
+export const metadata: Metadata = { title: { absolute: "Deals | Deal Ranker" } };
 
-/** Phase 1 stand-in that proves the shell works. Replaced by the Deals page. */
-export default function DealsPage() {
-  const { deals } = useDeals();
+export default function Page() {
   return (
-    <>
-      <PageHeader title="Deals" />
-      <ul className="space-y-3">
-        {deals.map(({ listing, result, rank }) => (
-          <li key={listing.id} className="flex flex-wrap items-center gap-4 rounded-xl border bg-card p-4">
-            <span>{rank}</span>
-            <HouseScore score={result.houseScore} />
-            <TargetBar name="Flip" score={result.flip?.score ?? null} className="w-32" />
-            <LabelBadge label={result.label} />
-            {listing.address}
-            <ShortlistButton listing={listing} />
-          </li>
-        ))}
-      </ul>
-    </>
+    <Suspense fallback={<PageLoading />}>
+      <DealsPage />
+    </Suspense>
   );
 }
