@@ -10,10 +10,16 @@ export function PageHeader({ title, children }: { title: string; children?: Reac
 }
 
 /** For empty lists, missing houses and errors. Say what happened and what to do next. */
-export function Message({ title, children, action }: { title: string; children?: React.ReactNode; action?: React.ReactNode }) {
+export function Message({ title, heading: Heading = "h2", children, action }: {
+  title: string;
+  /** Use h1 when this is the whole page. */
+  heading?: "h1" | "h2";
+  children?: React.ReactNode;
+  action?: React.ReactNode;
+}) {
   return (
     <div className="mx-auto max-w-md rounded-xl border bg-card px-6 py-10 text-center">
-      <h2 className="text-lg font-semibold">{title}</h2>
+      <Heading className="text-lg font-semibold">{title}</Heading>
       {children && <div className="mt-2 text-muted-foreground">{children}</div>}
       {action && <div className="mt-5 flex justify-center">{action}</div>}
     </div>

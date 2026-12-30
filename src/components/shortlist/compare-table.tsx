@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { LABEL_TEXT, TargetBar } from "@/components/app/score";
 import { breakEven, whyNoScore, type Side } from "@/components/house/explain";
-import { Profit } from "@/components/house/profit";
+import { Profit } from "@/components/app/profit";
 import { formatMoney, formatPercent, formatScore, type RankedDeal } from "@/lib/deal";
 import { cn } from "@/lib/utils";
 

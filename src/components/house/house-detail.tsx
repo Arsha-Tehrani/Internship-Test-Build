@@ -26,12 +26,9 @@ export function HouseDetail({ id }: { id: string }) {
   const deal = deals.find((d) => d.listing.id === id);
   if (!deal) {
     return (
-      <>
-        <h1 className="sr-only">House not found</h1>
-        <Message title="We can't find that house" action={<Link href="/" className={buttonVariants()}>See all deals</Link>}>
-          The link may be old, or the house may be gone.
-        </Message>
-      </>
+      <Message heading="h1" title="We can't find that house" action={<Link href="/" className={buttonVariants()}>See all deals</Link>}>
+        The link may be old, or the house may be gone.
+      </Message>
     );
   }
   return (

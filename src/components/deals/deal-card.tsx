@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { AdjustedBadge, LabelBadge, PendingBadge, VerifyBadge } from "@/components/app/badges";
+import { Profit } from "@/components/app/profit";
 import { HouseScore, TargetBar } from "@/components/app/score";
 import { ShortlistButton } from "@/components/app/shortlist-button";
-import { formatMoney, formatMoneyShort, formatNumber, formatScore, type RankedDeal } from "@/lib/deal";
+import { formatMoney, formatNumber, formatScore, type RankedDeal } from "@/lib/deal";
 import { cn } from "@/lib/utils";
 
 const count = (value: number, word: string) => `${formatNumber(value)} ${word}${value === 1 ? "" : "s"}`;
@@ -22,16 +23,14 @@ function Side({ name, per = "", side, stronger }: {
       </p>
     );
   }
-  const loss = side.profit < 0;
   return (
     <div className={cn("rounded-lg border-2 px-2.5 py-1", stronger ? "border-primary" : "border-transparent")}>
       <p className="flex items-baseline justify-between gap-2 text-lg leading-tight tabular-nums">
         <span>
           <span className="text-base">{name}</span>{" "}
-          <span className={cn("font-semibold", loss && "text-destructive")}>
-            {formatMoneyShort(side.profit)}
+          <span className={cn("font-semibold", Math.round(side.profit) < 0 && "text-destructive")}>
+            <Profit value={side.profit} short />
             {per}
-            {loss && " loss"}
           </span>
           <span className="sr-only">,</span>
         </span>{" "}
@@ -65,7 +64,7 @@ export function DealCard({ deal, top = false }: { deal: RankedDeal; top?: boolea
     >
       <div className={cn(!top && "lg:row-span-2")}>
         <p className="mb-1 text-sm font-medium text-muted-foreground">{rank === null ? "Not ranked" : `Rank ${rank}`}</p>
-        <HouseScore score={result.houseScore} size={top ? "lg" : "md"} className="whitespace-nowrap" />
+        <HouseScore score={result.houseScore} size={top ? "lg" : "md"} />
       </div>
 
       <div className={cn("col-span-2 space-y-1", !top && "lg:col-span-1 lg:row-span-2 lg:grid lg:grid-cols-2 lg:items-start lg:gap-2 lg:space-y-0")}>

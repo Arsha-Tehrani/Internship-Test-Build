@@ -1,7 +1,7 @@
 "use client";
 
 import { RotateCcw } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
@@ -31,13 +31,15 @@ export function ValueField({ field, value, original, originalName, changed, onCh
   // What is being typed. null means the box simply shows the saved value.
   const [draft, setDraft] = useState<string | null>(null);
 
+  const slider = useRef<HTMLDivElement>(null);
+
   const typed = draft === null ? null : parseInput(field, draft);
   const problem = typed && "problem" in typed ? typed.problem : null;
   const range = sliderRange(field, original, value);
 
   return (
     <div role="group" aria-labelledby={`${id}-label`} className={cn("space-y-1", className)}>
-      <div className="flex items-end justify-between gap-3">
+      <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <label id={`${id}-label`} htmlFor={id} className="block font-medium">
             {field.label}
@@ -71,6 +73,7 @@ export function ValueField({ field, value, original, originalName, changed, onCh
       </div>
 
       <Slider
+        ref={slider}
         min={range.min}
         max={range.max}
         step={field.step}
@@ -101,6 +104,8 @@ export function ValueField({ field, value, original, originalName, changed, onCh
             onClick={() => {
               setDraft(null);
               onReset();
+              // This button is about to disappear, so give the keyboard somewhere to be.
+              slider.current?.querySelector<HTMLInputElement>('input[type="range"]')?.focus({ preventScroll: true });
             }}
           >
             <RotateCcw aria-hidden /> Reset<span className="sr-only"> {field.label}</span>

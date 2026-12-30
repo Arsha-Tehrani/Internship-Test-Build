@@ -1,5 +1,5 @@
 import {
-  formatMoney, formatPercent, formatScore, formatYears, HOUSE_FIELDS, MEETS_TARGET, SETTING_FIELDS, STATE_NAMES,
+  FLIP_INPUTS, formatMoney, formatPercent, formatScore, formatYears, HOUSE_FIELDS, MEETS_TARGET, RENTAL_INPUTS, SETTING_FIELDS, STATE_NAMES,
   type Deal, type DealInputs, type HouseKey, type ResolvedInputs, type ResolvedValue, type StateCode,
 } from "@/lib/deal";
 import { fieldText, inputText } from "@/lib/field-text";
@@ -8,14 +8,7 @@ import { fieldText, inputText } from "@/lib/field-text";
 
 export type Side = "flip" | "rental";
 
-const NEEDED: Record<Side, readonly HouseKey[]> = {
-  flip: [
-    "price", "resaleValue", "repairs", "buyingRate", "sellingRate", "holdingMonths", "monthlyUtilities", "taxRate", "insurance",
-  ],
-  rental: [
-    "price", "repairs", "monthlyRent", "buyingRate", "taxRate", "insurance", "vacancyRate", "managementRate", "maintenanceRate",
-  ],
-};
+const NEEDED: Record<Side, readonly HouseKey[]> = { flip: FLIP_INPUTS, rental: RENTAL_INPUTS };
 
 export function joinWords(words: string[]): string {
   if (words.length < 2) return words.join("");

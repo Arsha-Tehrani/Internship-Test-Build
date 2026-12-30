@@ -1,6 +1,6 @@
 import { TargetBar } from "@/components/app/score";
 import { formatScore, type Deal } from "@/lib/deal";
-import { Profit } from "./profit";
+import { Profit } from "@/components/app/profit";
 
 /** Stays under the site header, so she can see the results while she moves any slider. */
 export function SummaryStrip({ deal }: { deal: Deal }) {

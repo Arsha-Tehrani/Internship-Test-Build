@@ -5,7 +5,7 @@ import { Message } from "@/components/app/states";
 
 export default function ErrorPage() {
   return (
-    <Message title="Something went wrong on this page" action={<ReloadButton />}>
+    <Message heading="h1" title="Something went wrong on this page" action={<ReloadButton />}>
       Your saved changes are safe. Try loading it again.
     </Message>
   );

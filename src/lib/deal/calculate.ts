@@ -14,12 +14,12 @@ function pick<K extends keyof DealInputs>(inputs: DealInputs, keys: readonly K[]
   return out;
 }
 
-const FLIP_INPUTS = [
+export const FLIP_INPUTS = [
   "price", "resaleValue", "repairs", "buyingRate", "sellingRate", "holdingMonths",
   "monthlyUtilities", "taxRate", "insurance",
 ] as const satisfies readonly HouseKey[];
 
-const RENTAL_INPUTS = [
+export const RENTAL_INPUTS = [
   "price", "repairs", "monthlyRent", "buyingRate", "taxRate", "insurance",
   "vacancyRate", "managementRate", "maintenanceRate",
 ] as const satisfies readonly HouseKey[];

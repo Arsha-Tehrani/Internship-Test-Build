@@ -10,7 +10,7 @@ const SIZES = {
 /** The number everything else on a card is smaller than. */
 export function HouseScore({ score, size = "lg", className }: { score: number | null; size?: keyof typeof SIZES; className?: string }) {
   return (
-    <div className={cn("shrink-0", className)}>
+    <div className={cn("shrink-0 whitespace-nowrap", className)}>
       <div data-testid="house-score" className={cn("leading-none font-semibold tracking-tight tabular-nums", SIZES[size])}>
         {score === null ? <span className="text-xl tracking-normal">Needs data</span> : formatScore(score)}
       </div>

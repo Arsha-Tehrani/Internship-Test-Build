@@ -9,7 +9,7 @@ import {
   breakEven, flipLines, marketScoreNote, mostYouCanPay, rentalLines, targetText, whyNoScore, yearsToEqualFlip,
   type Line, type Side,
 } from "./explain";
-import { Profit } from "./profit";
+import { Profit } from "@/components/app/profit";
 
 type OnEdit = (key: HouseKey) => void;
 

@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import { loadAppData } from "@/lib/data/server";
 import type { AppData as Data } from "@/lib/data/contract";
 import { DealsProvider } from "./deals-provider";
@@ -10,6 +11,8 @@ async function load(): Promise<Data | null> {
   try {
     return await loadAppData();
   } catch (error) {
+    // Next.js uses errors as signals, for example to mark a page as per visitor.
+    unstable_rethrow(error);
     // Name only: a database error message can include connection details.
     console.error("Could not load app data:", error instanceof Error ? error.name : "unknown error");
     return null;
@@ -22,7 +25,7 @@ export async function AppData({ brand, children }: { brand: React.ReactNode; chi
   if (!data) {
     return (
       <main id="main" className="px-4 py-16">
-        <Message title="We couldn't load the houses" action={<ReloadButton />}>
+        <Message heading="h1" title="We couldn't load the houses" action={<ReloadButton />}>
           Your saved changes are safe. Check your connection and try again.
         </Message>
       </main>
