@@ -1,12 +1,12 @@
 import {
-  FLIP_INPUTS, formatMoney, formatPercent, formatScore, formatYears, HOUSE_FIELDS, MEETS_TARGET, RENTAL_INPUTS, SETTING_FIELDS, STATE_NAMES,
-  type Deal, type DealInputs, type HouseKey, type ResolvedInputs, type ResolvedValue, type StateCode,
+  FLIP_INPUTS, formatMoney, formatPercent, formatScore, formatYears, HOUSE_FIELDS, maxOffer, MEETS_TARGET, RENTAL_INPUTS, SETTING_FIELDS,
+  STATE_NAMES, type Deal, type DealInputs, type HouseKey, type ResolvedInputs, type ResolvedValue, type Side, type StateCode,
 } from "@/lib/deal";
 import { fieldText, inputText } from "@/lib/field-text";
 
 /** Turns results into plain words. Display only: nothing here feeds the math. */
 
-export type Side = "flip" | "rental";
+export type { Side };
 
 const NEEDED: Record<Side, readonly HouseKey[]> = { flip: FLIP_INPUTS, rental: RENTAL_INPUTS };
 
@@ -33,7 +33,7 @@ export function whyNoScore(deal: Deal, side: Side): string {
   return `${text[0].toUpperCase()}${text.slice(1)} ${missing.length > 1 ? "are" : "is"} missing.`;
 }
 
-/** A target as it is set: "10%", not "10.0%". */
+/** A minimum as it is set: "10%", not "10.0%". */
 export const targetText = (inputs: DealInputs, side: Side) =>
   side === "flip"
     ? inputText(SETTING_FIELDS.flipTarget, inputs.flipTarget)
@@ -52,31 +52,30 @@ export function whyThisScore(deal: Deal): string {
     const place = side === "flip" ? "as a flip" : "a year as a rental";
     if (rate === null) return null;
     if (rate < 0) return side === "flip" ? "a loss as a flip" : "a loss as a rental";
-    return `${formatPercent(rate)} ${place} (you want ${targetText(resolved.inputs, side)})`;
+    return `${formatPercent(rate)} ${place} (your minimum is ${targetText(resolved.inputs, side)})`;
   };
   const flip = describe("flip");
   const rental = describe("rental");
-  const flipMeets = (result.flip?.score ?? 0) >= MEETS_TARGET;
-  const rentalMeets = (result.rental?.score ?? 0) >= MEETS_TARGET;
+  const flipMeets = result.flip?.qualified ?? false;
+  const rentalMeets = result.rental?.qualified ?? false;
 
   if (!flip && !rental) {
     const reasons = [...new Set([whyNoScore(deal, "flip"), whyNoScore(deal, "rental")])];
     return `It can't be scored yet. ${reasons.join(" ")}`;
   }
   if (flip && rental) {
-    if (flipMeets && rentalMeets) return `It meets both of your targets: ${flip} and ${rental}.`;
-    if (flipMeets) return `It meets your flip target but not your rental target: ${flip} and ${rental}.`;
-    if (rentalMeets) return `It meets your rental target but not your flip target: ${flip} and ${rental}.`;
-    const misses = `It misses both of your targets: ${flip} and ${rental}.`;
+    if (flipMeets && rentalMeets) return `It qualifies both ways: ${flip} and ${rental}.`;
+    if (flipMeets) return `It qualifies as a flip but not as a rental: ${flip} and ${rental}.`;
+    if (rentalMeets) return `It qualifies as a rental but not as a flip: ${flip} and ${rental}.`;
+    const misses = `It is below your minimum both ways: ${flip} and ${rental}.`;
     // Two near misses can add up to 50 or more. Without this line that looks like a mistake.
     return Number(formatScore(result.houseScore)) >= MEETS_TARGET
       ? `${misses} The house score is still ${formatScore(result.houseScore)} because both come close.`
       : misses;
   }
-  const known: Side = flip ? "flip" : "rental";
   const other: Side = flip ? "rental" : "flip";
   const meets = flipMeets || rentalMeets;
-  return `It ${meets ? "meets" : "misses"} your ${known} target: ${flip ?? rental}. The ${other} can't be scored. ${whyNoScore(deal, other)}`;
+  return `It ${meets ? "qualifies" : "is below your minimum"}: ${flip ?? rental}. The ${other} can't be scored. ${whyNoScore(deal, other)}`;
 }
 
 /** Why there is no break-even, or how long it takes. */
@@ -101,19 +100,15 @@ export function yearsToEqualFlip(deal: Deal): { value: string; note: string } {
   return { value: formatYears(years), note: `Rental profit needed to add up to the ${formatMoney(flip.profit)} flip profit.` };
 }
 
-/** Rounded down, so paying the amount shown really does reach the target. */
-export function mostYouCanPay(deal: Deal, side: Side): { value: string; note: string } {
-  const result = deal.result[side];
-  if (!result) return { value: "Needs data", note: whyNoScore(deal, side) };
+/** Says what the highest qualifying price means next to the asking price. It never suggests paying more than asking. */
+export function offerNote(deal: Deal, side: Side): string {
+  const offer = maxOffer(deal, side);
+  if (!offer) return whyNoScore(deal, side);
   const target = targetText(deal.resolved.inputs, side);
-  const most = Math.floor(result.maxOffer);
-  if (most === 0) return { value: "$0", note: `No price reaches your ${target} target with these numbers.` };
-  const gap = most - result.price;
-  const compare =
-    Math.abs(gap) < 1
-      ? "That matches the purchase price."
-      : `That is ${formatMoney(Math.abs(gap))} ${gap > 0 ? "more" : "less"} than the purchase price.`;
-  return { value: formatMoney(most), note: `The highest price that still reaches your ${target} target. ${compare}` };
+  if (offer.most === 0) return `No price reaches your ${target} minimum with these numbers.`;
+  if (offer.asking === null) return `The highest price that still reaches your ${target} minimum.`;
+  if (offer.reduction === 0) return `The asking price already reaches your ${target} minimum. This is where it stops, not a price to offer.`;
+  return `The asking price has to come down this much to reach your ${target} minimum.`;
 }
 
 export function marketScoreNote(deal: Deal, side: Side): string {

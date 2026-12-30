@@ -1,8 +1,8 @@
-/** How fast a score moves around the target. Fixed on purpose: never tied to the target. */
+/** Our defaults for how fast a score moves around the target. Never tied to the target. She can unlock and change them in Settings. */
 export const P_FLIP = 0.77;
 export const P_RENTAL = 3.7;
 
-/** A score of 50 means the return exactly meets the target. */
+/** Where the scale is anchored: a return equal to the minimum scores 50. Never used to decide what qualifies. */
 export const MEETS_TARGET = 50;
 
 /** 0 to 100. `base` is Maya's target, or the national typical for the market score. */

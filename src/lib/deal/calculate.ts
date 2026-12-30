@@ -1,4 +1,5 @@
-import { combineScores, MEETS_TARGET, P_FLIP, P_RENTAL, scoreReturn } from "./score";
+import { qualifies } from "./qualify";
+import { combineScores, scoreReturn } from "./score";
 import type { DealInputs, DealLabel, DealResult, FlipResult, HouseKey, RentalResult } from "./types";
 
 type Needed<K extends keyof DealInputs> = Record<K, number>;
@@ -25,7 +26,7 @@ export const RENTAL_INPUTS = [
 ] as const satisfies readonly HouseKey[];
 
 export function calculateFlip(inputs: DealInputs): FlipResult | null {
-  const v = pick(inputs, [...FLIP_INPUTS, "flipTarget", "flipTypical"]);
+  const v = pick(inputs, [...FLIP_INPUTS, "flipTarget", "flipTypical", "flipCurve"]);
   if (!v) return null;
 
   const buyingCosts = v.price * v.buyingRate;
@@ -51,14 +52,15 @@ export function calculateFlip(inputs: DealInputs): FlipResult | null {
     cashIn,
     profit,
     return: returnRate,
-    score: returnRate === null ? null : scoreReturn(returnRate, v.flipTarget, P_FLIP),
-    marketScore: returnRate === null ? null : scoreReturn(returnRate, v.flipTypical, P_FLIP),
+    qualified: qualifies(returnRate, v.flipTarget),
+    score: returnRate === null ? null : scoreReturn(returnRate, v.flipTarget, v.flipCurve),
+    marketScore: returnRate === null ? null : scoreReturn(returnRate, v.flipTypical, v.flipCurve),
     maxOffer: Math.max(0, maxOffer),
   };
 }
 
 export function calculateRental(inputs: DealInputs): RentalResult | null {
-  const v = pick(inputs, [...RENTAL_INPUTS, "rentalTarget", "rentalTypical"]);
+  const v = pick(inputs, [...RENTAL_INPUTS, "rentalTarget", "rentalTypical", "rentalCurve"]);
   if (!v) return null;
 
   const buyingCosts = v.price * v.buyingRate;
@@ -87,21 +89,20 @@ export function calculateRental(inputs: DealInputs): RentalResult | null {
     buyingCosts,
     cashIn,
     return: returnRate,
-    score: returnRate === null ? null : scoreReturn(returnRate, v.rentalTarget, P_RENTAL),
-    marketScore: returnRate === null ? null : scoreReturn(returnRate, v.rentalTypical, P_RENTAL),
+    qualified: qualifies(returnRate, v.rentalTarget),
+    score: returnRate === null ? null : scoreReturn(returnRate, v.rentalTarget, v.rentalCurve),
+    marketScore: returnRate === null ? null : scoreReturn(returnRate, v.rentalTypical, v.rentalCurve),
     breakEvenYears: profit > 0 ? cashIn / profit : null,
     maxOffer: Math.max(0, maxOffer),
   };
 }
 
-function labelFor(flipScore: number | null, rentalScore: number | null): DealLabel {
-  const flipMeets = flipScore !== null && flipScore >= MEETS_TARGET;
-  const rentalMeets = rentalScore !== null && rentalScore >= MEETS_TARGET;
-  if (flipMeets && rentalMeets) return "both";
-  if (flipMeets) return "flip";
-  if (rentalMeets) return "rental";
-  // Don't claim a house misses a target we could not check.
-  return flipScore === null || rentalScore === null ? "needs-data" : "neither";
+function labelFor(flip: FlipResult | null, rental: RentalResult | null): DealLabel {
+  if (flip?.qualified && rental?.qualified) return "both";
+  if (flip?.qualified) return "flip";
+  if (rental?.qualified) return "rental";
+  // Don't claim a house misses a minimum we could not check.
+  return (flip?.return ?? null) === null || (rental?.return ?? null) === null ? "needs-data" : "neither";
 }
 
 export function calculateDeal(inputs: DealInputs): DealResult {
@@ -119,8 +120,8 @@ export function calculateDeal(inputs: DealInputs): DealResult {
     rental,
     houseScore: scorable ? combineScores(f, r, inputs.k as number) : null,
     stronger: f === r ? null : f > r ? "flip" : "rental",
-    label: labelFor(flipScore, rentalScore),
-    meetsATarget: Math.max(f, r) >= MEETS_TARGET,
+    label: labelFor(flip, rental),
+    meetsATarget: Boolean(flip?.qualified || rental?.qualified),
     yearsToEqualFlip: flip && rental && flip.profit > 0 && rental.profit > 0 ? flip.profit / rental.profit : null,
   };
 }

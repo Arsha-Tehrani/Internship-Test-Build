@@ -45,8 +45,14 @@ export const COST_KEYS = [
 ] as const;
 export type CostKey = (typeof COST_KEYS)[number];
 
+/** The two ways to make money on a house. */
+export type Side = "flip" | "rental";
+
 /** Settings that are the same for every house and can't be changed on one house. */
-export const GLOBAL_KEYS = ["flipTarget", "rentalTarget", "k", "flipTypical", "rentalTypical"] as const;
+export const GLOBAL_KEYS = [
+  "flipTarget", "rentalTarget", "k", "flipTypical", "rentalTypical", "flipWarning", "rentalWarning",
+  "flipCurve", "rentalCurve",
+] as const;
 export type GlobalKey = (typeof GLOBAL_KEYS)[number];
 
 export type StateCostKey = "taxRate" | "insurance";
@@ -91,9 +97,11 @@ export interface FlipResult {
   profit: number;
   /** null when cash in is 0 or less. */
   return: number | null;
+  /** The return reaches her minimum. Decided by the return itself, never by a score. */
+  qualified: boolean;
   score: number | null;
   marketScore: number | null;
-  /** Most she can pay and still reach the flip target. Never below 0. */
+  /** Most she can pay and still reach the flip minimum. Never below 0. */
   maxOffer: number;
 }
 
@@ -110,6 +118,7 @@ export interface RentalResult {
   buyingCosts: number;
   cashIn: number;
   return: number | null;
+  qualified: boolean;
   score: number | null;
   marketScore: number | null;
   breakEvenYears: number | null;
@@ -124,6 +133,8 @@ export interface Flag {
   title: string;
   /** What looks odd and which input to check. */
   detail: string;
+  /** Set when the flag is only about one of the two options. */
+  side: Side | null;
 }
 
 export interface DealResult {
@@ -132,9 +143,9 @@ export interface DealResult {
   rental: RentalResult | null;
   /** null when neither side can be scored. */
   houseScore: number | null;
-  stronger: "flip" | "rental" | null;
+  stronger: Side | null;
   label: DealLabel;
-  /** Decided by the higher of the two scores, never by the house score. */
+  /** Flip or rental reaches its minimum. Never decided by the house score. */
   meetsATarget: boolean;
   yearsToEqualFlip: number | null;
 }
@@ -147,7 +158,25 @@ export interface Deal {
   flags: Flag[];
 }
 
+/** Which options count, and how much cash she has. */
+export interface View {
+  strategy: "both" | Side;
+  /** null means no limit. */
+  maxCash: number | null;
+}
+
+/** A house as it looks in one view. */
 export interface RankedDeal extends Deal {
-  /** Position among all houses by house score. null when it can't be scored. */
+  /** Position in this view. Houses that qualify come first. null when it can't be scored. */
   rank: number | null;
+  /** The score this view ranks by: the house score, or the flip or rental score. */
+  score: number | null;
+  /** The option to show for this house: the better one she can use. null when there is none. */
+  side: Side | null;
+  /** True when `side` beat another option she could also use. */
+  stronger: boolean;
+  /** An option she can use reaches its minimum. */
+  qualified: boolean;
+  /** Options that need more cash than she has. */
+  overCash: Side[];
 }

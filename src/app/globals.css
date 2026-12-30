@@ -25,7 +25,7 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  /* Meets a target / needs a second look / changed by Maya */
+  /* Reaches a minimum / needs a second look / changed by Maya */
   --color-good: var(--good);
   --color-good-soft: var(--good-soft);
   --color-check: var(--check);
@@ -42,25 +42,38 @@
 /* Light only: high contrast is easier to read outside. */
 :root {
   color-scheme: light;
-  --background: oklch(0.975 0.005 210);
-  --foreground: oklch(0.24 0.025 235);
-  --card: oklch(1 0 0);
+  --background: #f7f8fa;
+  --foreground: #10213a;
+  --card: #ffffff;
   --card-foreground: var(--foreground);
-  --primary: oklch(0.4 0.07 200);
-  --primary-foreground: oklch(0.99 0.003 200);
-  --muted: oklch(0.945 0.008 210);
-  --muted-foreground: oklch(0.47 0.02 235);
-  --destructive: oklch(0.5 0.18 27);
-  --border: oklch(0.89 0.01 215);
-  --input: oklch(0.64 0.02 225);
-  --ring: oklch(0.55 0.1 200);
-  --good: oklch(0.42 0.08 190);
-  --good-soft: oklch(0.945 0.03 190);
-  --check: oklch(0.45 0.1 65);
-  --check-soft: oklch(0.955 0.045 85);
-  --changed: oklch(0.43 0.11 275);
-  --changed-soft: oklch(0.95 0.025 275);
+  /* Blue is for things you can press or have picked. Nothing else. */
+  --primary: #315efb;
+  --primary-foreground: #ffffff;
+  --muted: #eff2f6;
+  /* A little darker than #64748b, which is just under the 4.5 contrast limit on the page background. */
+  --muted-foreground: #566379;
+  /* Losses, errors and deleting. A house below the minimum is neutral, not red. */
+  --destructive: #c73535;
+  --border: #e5e9ef;
+  --input: #8592a5;
+  --ring: #315efb;
+  --good: #087a55;
+  --good-soft: #e8f7ef;
+  --check: #985500;
+  --check-soft: #fff4dc;
+  --changed: #44526b;
+  --changed-soft: #eaeef5;
+  /* The two lines on the score chart. Checked for color blindness and contrast. */
+  --chart-flip: #315efb;
+  --chart-rental: #c2268a;
   --radius: 0.625rem;
+  /* Height of the sticky site header. */
+  --header: 3rem;
+}
+@media (width >= 48rem) {
+  :root {
+    --header: 3.5rem;
+  }
 }
 
 @layer base {
@@ -69,7 +82,7 @@
   }
   /* Keeps whatever has focus clear of the header and the phone navigation. */
   html {
-    scroll-padding: 4.5rem 0 5.5rem;
+    scroll-padding: calc(var(--header) + 1rem) 0 9.5rem;
   }
   body {
     @apply bg-background font-sans text-foreground;

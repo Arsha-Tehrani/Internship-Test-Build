@@ -13,12 +13,12 @@ export const metadata: Metadata = {
   description: "Ranks houses by how good a deal they are, so you know where to look first.",
 };
 
-export const viewport: Viewport = { themeColor: "#f4f8f9" };
+export const viewport: Viewport = { themeColor: "#f7f8fa" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${geist.variable} h-full antialiased`}>
-      <body className="min-h-full pb-20 md:pb-0">
+      <body className="min-h-full pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">
         <a
           href="#main"
           className="sr-only z-30 rounded-lg bg-primary px-4 py-3 text-primary-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2"

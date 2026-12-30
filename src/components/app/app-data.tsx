@@ -34,7 +34,7 @@ export async function AppData({ brand, children }: { brand: React.ReactNode; chi
   return (
     <DealsProvider initial={data}>
       <div className="sticky top-0 z-10 border-b bg-card">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
+        <div className="mx-auto flex h-(--header) max-w-6xl items-center gap-4 px-4">
           {brand}
           <div className="ml-auto md:order-last md:ml-0">
             <SaveStatus />
@@ -44,7 +44,7 @@ export async function AppData({ brand, children }: { brand: React.ReactNode; chi
           </div>
         </div>
       </div>
-      <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-6 outline-none">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-4 pt-3 pb-6 outline-none md:pt-6">
         {children}
       </main>
     </DealsProvider>

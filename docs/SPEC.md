@@ -1,57 +1,74 @@
-# Product Spec: Draft 1
+# Product Spec: Draft 2
 
-What we are building and every rule behind it. Scoring details are in [SCORING.md](SCORING.md). If the two disagree, SCORING.md wins on scoring and this file wins on everything else.
+What we are building and every rule behind it. Scoring details are in [SCORING.md](SCORING.md). If the two disagree, SCORING.md wins on scoring and this file wins on everything else. Draft 1's version of this file is in git at `b1bce12`.
 
 ## Who and why
 
 Maya flips some houses and rents out others. About 40 listings arrive a week and she has 10 minutes to pick 3. Within 30 seconds of opening the app she should know where to look first. Every number must trace back to an assumption she can see and change. It has to work on her phone in a parking lot.
 
-The app ranks how good each house is as a deal. It does **not** tell her to flip or to rent.
+The app ranks how good each house is as a deal. It says which option is **stronger**. It does **not** tell her to flip or to rent.
+
+## Two ideas kept apart
+
+- **Qualified** means a return reaches her minimum. It is decided by the unrounded return alone, never by a score.
+- **Score** only decides the order.
+
+So a house can score just over 50 by coming close twice and still not qualify. The app says so where it happens.
 
 ## Screens
 
 ### 1. Deals (home, `/`)
-- One ranked list by house score. No separate flip and rental rankings.
-- **Top 3 pinned** and impossible to miss. Pending listings can't be in the top 3; they stay in the list, ranked, with a "Pending" label.
-- A line in the list: "Meets at least one of your targets" above, the rest below. Decided by the **higher** of the two scores being 50 or more, never by the house score.
-- Nothing is hidden by default. Filters: city, price range, beds, property type, plus "clear".
-- Filters keep the overall rank number of each house. While filters are on, the pinned area shows the best 3 that match and says so.
-- If no available house meets a target, say so plainly above the top 3.
+- First line: how many available houses qualify, how many of the available ones have something to verify, how many were analyzed.
+- **Both / Flip / Rental.** Always opens on Both, which is the main ranking. Flip and Rental rank by that option's own score and show only its money.
+- **Top 3 cards.** Money is the biggest thing: profit, return, cash needed. Then how far above or below the minimum, flags, one line for the other option, and a small score.
+  - Three or more available houses qualify: "Look at these 3 first".
+  - One or two: only those are picks. The rest of the three go under "Closest to qualifying", with a dashed edge.
+  - None: "No available house qualifies", then the closest three.
+  - Fewer than three match the filters: only what matches.
+- Pending houses can't be in the top 3 and are not in the qualifying count. They stay in the list with a "Pending" label.
+- **The rest** are short rows: "More that qualify", then "Below minimum", then "Needs data". On a wide screen they are a table that sorts by price, cash and days, and in Flip or Rental also by profit and return. Sorting never moves a house from one group to another.
+- A house within 10% of a price that would qualify says so: "Qualifies as a flip at $172,090, 2.2% below asking".
+- **Filters:** city, price range, beds, property type and cash available, plus "clear". Nothing is hidden by default.
+- Rank numbers follow the option and the cash limit. The other filters keep them.
 
-**Card, in order of size:**
-1. House score, the biggest thing on the card
-2. Flip: dollars and score, e.g. "Flip $110k, 91"
-3. Rental: dollars per year and score, e.g. "Rental $26k/yr, 95"
-4. The stronger of the two is highlighted and labelled "Stronger option"
-5. Address, city, price, beds, baths, sqft, days listed
-6. One label: Works both ways / Flip only / Rental only / Misses both targets
-7. "Verify" and "Adjusted" badges when they apply, and a shortlist button
+**Cash available** is the most she can put in: price, repairs and costs together. It works per option. If a house needs $180,000 to flip and $160,000 to rent, a $170,000 limit leaves the rental in and the flip out. The flip then counts for nothing: not for qualifying, not for the score, not as a pick. Exactly enough is enough, in whole dollars.
 
-The highlight must not rely on color alone. If both scores are 0, highlight neither.
+### 2. Quick preview
+- Opens over the list: a sheet from the bottom on a phone, a panel on the right on a wide screen. Flip next to rental, the flags, shortlist, "Full analysis".
+- The back button, Escape, a swipe and Close all close it. Scroll, option, filters and keyboard focus stay where they were.
 
-### 2. House detail (`/house/[id]`)
-- Top: house score, label, and one plain sentence saying why.
-- **Flip tab:** resale value down to profit, one line per cost, then return, score, market score, most she can pay.
-- **Rental tab:** yearly rent down to yearly profit, one line per cost, then return, score, market score, break-even years, years of rent to equal the flip profit, most she can pay.
-- **Every estimate has a slider and a text box** that stay in sync. Results update as she moves them.
-- Per-house estimates: purchase price, resale value, repairs, rent.
-- **Every average from Settings can also be changed for this house only**, including holding time, under "Costs we assumed".
+### 3. House detail (`/house/[id]`)
+In this order:
+1. Overview: address, price, facts, days listed, label, rank and a small house score.
+2. Investment outlook: flip next to rental, with profit, return, minimum, cash needed and result, and one sentence on why.
+3. "Verify first", when there are flags.
+4. Maximum qualifying offer, for each option, next to the asking price.
+5. Closed rows: stress test, flip calculation, rental calculation.
+6. Your estimates: price, resale value, repairs, rent. **Each has a slider and a text box** that stay in sync. "Costs we assumed" opens to change any average for this house only.
+7. Closed rows: compared with the market, how the score works, sources.
+
+- A strip with profit, return and cash stays on screen while she changes estimates, and only then. It switches to the option a value belongs to.
 - Each changed value shows "Adjusted", the original value, and a reset. There is also a "reset this house".
-- Days listed appears as a hint about room to negotiate, never as an input to the math.
+- Days listed is a hint about room to negotiate, never an input to the math.
 - Notes to show: flip return covers the whole project, not a year. Rental return leaves out the value of the house she still owns. All profit is before income tax and before any loan.
 
-### 3. Settings (`/settings`)
-- Targets (flip, rental) and k, called "How much a backup plan matters".
-- The researched averages, each with its source link, or "Our assumption" where there is no source.
-- Tax and insurance are per state.
-- National typicals, used only for the market score.
-- p values are shown and explained but can't be changed.
-- Each value has a reset, plus "reset everything on this page".
+### 4. Settings (`/settings`)
+- **Investment criteria**, always open: minimum flip ROI, minimum annual rental return.
+- **Financial assumptions**, closed rows: buying and selling, renovation and holding, rental expenses, taxes and insurance by state.
+- **Advanced**, closed rows: warning levels, market benchmarks, scoring model, data sources and methods, restore defaults.
+- One line per value: name, number box, and an info button with the explanation, default and source, or "Our assumption". No sliders.
+- A changed value says so, shows its default and has a reset. "Restore all defaults" is last and has an Undo.
+- **Scoring model** shows both curves on a chart, k (editable), and the two p values behind a lock.
+  - The lock is a switch, on by default. Turning it off asks "Are you sure you want to change these?" and unlocks only on yes. Turning it back on never asks.
+  - It locks again when she leaves the page. Changed values stay in use and say "Changed" with our default next to them.
+  - Limits: 0.25 to 2 for flips, 1 to 6 for rentals. Lower and every house scores about 50. Higher and good houses tie at 100.
+  - They change scores and the order of the list, never a profit, a return or what qualifies.
 
-### 4. Shortlist and compare (`/shortlist`)
-- Save or remove from any card or detail page. Survives refresh and redeploy.
-- Compare up to 3 saved houses: house score, flip profit, return and score, rental profit, return and score, cash needed for each, break-even years, repairs, days listed, flags.
-- Desktop: columns. Phone: readable without sideways page scrolling.
+### 5. Shortlist (`/shortlist`) and compare (`/compare`)
+- Save or remove from any card, row, preview or house page. Survives refresh and redeploy.
+- A "Compare" button floats above the navigation from two saved houses on. With more than three it asks her to pick.
+- Compare up to 3, as flips or as rentals: asking price, profit, return, against the minimum, cash needed, maximum qualifying offer, repairs, days listed, flags and scores. Rentals add rent and break-even years.
+- The best profit, return, cash, repairs and break-even in a row is marked in words. House names stay on screen. No sideways scrolling.
 
 ## Which value wins
 
@@ -92,7 +109,7 @@ maxOfferRental = (rentalProfit + price * taxRate - rentalTarget * repairs)
                  / (taxRate + rentalTarget * (1 + buyingRate))
 ```
 
-Max offers are never below 0. If cash in is 0 or less, the return is not available rather than infinite.
+Max offers are never below 0 and are shown rounded down, so paying the amount shown really does reach the minimum. `flipTarget` and `rentalTarget` in the code and database are the two minimums on screen. The names stayed so saved settings keep working. If cash in is 0 or less, the return is not available rather than infinite.
 
 `data/expected-results.json` is the answer key for all 30 listings with the defaults below. It was made by separate code (`scripts/make_expected.py`).
 
@@ -107,9 +124,11 @@ Max offers are never below 0. If cash in is 0 or less, the return is not availab
 | Vacancy | 7.6% of rent | [National rate, Q3 2026](https://fred.stlouisfed.org/graph/?g=1slOZ) |
 | Management | 8.5% of collected rent | [8.49% average](https://www.baselane.com/resources/property-management-fee-statistics) |
 | Maintenance | 12% of rent | [About 11.4% of rent in a 2026 landlord study](https://www.landlordstudio.com/blog/rental-property-maintenance-costs-by-state) ($2,495 of $21,898), rounded up |
-| Flip target | 10% | Our assumption |
-| Rental target | 8% | Our assumption |
+| Minimum flip ROI | 10% | Our assumption |
+| Minimum annual rental return | 8% | Our assumption |
 | k | 0.3 | Our assumption |
+| Flip warning level | 40% | Our assumption |
+| Rental warning level | 11% | Our assumption |
 | Flip typical (market score only) | 5% | Our assumption |
 | Rental typical (market score only) | 7.4% | [Average cap rate, Q3 2026](https://www.credaily.com/briefs/single-family-rental-cap-rates-hit-7-4-as-rents-pick-up/) |
 
@@ -125,18 +144,37 @@ Known weak spots, to say in the app or README: tax and insurance figures are for
 
 ## "Verify" flags
 
-A flag never changes the score. Each one says what looks odd and which input to check.
+A flag never changes a return, a score, the ranking or what qualifies. Each one says what looks odd and which input to check.
 
 | Flag | Rule |
 | --- | --- |
-| Flip looks too good | flip return over 40%: check resale value and repairs |
-| Rental looks too good | rental return over 11%: check rent |
-| Stale "New" status | status New and listed 30 days or more |
+| Unusually high flip return | over the flip warning level: check resale value and repairs |
+| Unusually high rental return | over the rental warning level: check rent |
+| Listing status doesn't add up | status New and listed 30 days or more |
 | Small for its bedrooms | under 300 sqft per bedroom |
 | Duplex with one bath | Duplex with fewer than 2 baths |
 
 If a value the math needs is missing or invalid, show "Needs data" for that side instead of a number. A house with neither side available goes to the bottom, unranked.
 
-## Out of scope for draft 1
+Settings points out when a warning level is under the minimum, because then almost every house that qualifies gets the flag. It never changes the number for her.
 
-Login, admin page, alerts, live market data, city-level averages, loan calculator, AI-written summaries.
+## Stress test
+
+What each option would make if things went worse. The normal calculation runs again with worse inputs, so costs that depend on them move too. The percentages are made up for "what if", not forecasts, and nothing is saved.
+
+| Flip | Rental |
+| --- | --- |
+| Repairs cost 25% more | Rent is 10% lower |
+| Sells for 10% less | Management, maintenance, tax and insurance are 15% higher |
+| Takes 2 months longer | One more empty month a year |
+| All of these at once | All of these at once |
+
+## Out of scope
+
+Login, admin page, alerts, live market data, city-level averages, loan calculator, AI-written summaries, risk scores.
+
+## Future improvements
+
+- **Dismiss a house**, with a way to get it back. Needs a decision on whether a dismissed house returns when its price drops.
+- **Review later**, a second list apart from the shortlist.
+- **Old listings.** Mark or remove houses that are no longer for sale. Needs a live feed first, or the app would be guessing.

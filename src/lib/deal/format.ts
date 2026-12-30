@@ -37,6 +37,9 @@ export function formatYears(value: number | null | undefined): string {
   return isNumber(value) ? `${value.toFixed(1)} years` : NONE;
 }
 
-export function formatNumber(value: number | null | undefined): string {
-  return isNumber(value) ? value.toLocaleString("en-US", { maximumFractionDigits: 2 }) : NONE;
+/** "43.1 points above", next to a return in percent. Never says "0.0 points". */
+export function formatGap(rate: number, minimum: number, qualified: boolean): string {
+  const points = Math.abs((rate - minimum) * 100).toFixed(1);
+  if (points === "0.0") return qualified ? "Right at" : "Just below";
+  return `${points} points ${qualified ? "above" : "below"}`;
 }

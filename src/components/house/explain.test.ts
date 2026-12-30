@@ -3,7 +3,7 @@ import properties from "../../../data/properties.json";
 import { evaluateListing, type HouseChanges, type Listing, type SettingsChanges } from "@/lib/deal";
 import { parseSeed } from "@/lib/seed-data";
 import {
-  breakEven, flipLines, joinWords, marketScoreNote, missingValues, mostYouCanPay, negotiationHint, rentalLines, whyThisScore,
+  breakEven, flipLines, joinWords, marketScoreNote, missingValues, negotiationHint, offerNote, rentalLines, whyThisScore,
   yearsToEqualFlip,
 } from "./explain";
 
@@ -14,28 +14,28 @@ const deal = (id: string, house: HouseChanges = {}, settings: SettingsChanges = 
 describe("whyThisScore", () => {
   it("covers every label", () => {
     expect(whyThisScore(deal("P021"))).toBe(
-      "It meets both of your targets: 49.3% as a flip (you want 10%) and 12.0% a year as a rental (you want 8%).",
+      "It qualifies both ways: 49.3% as a flip (your minimum is 10%) and 12.0% a year as a rental (your minimum is 8%).",
     );
-    expect(whyThisScore(deal("P011"))).toMatch(/^It meets your flip target but not your rental target: 35\.4% as a flip/);
-    expect(whyThisScore(deal("P027"))).toMatch(/^It meets your rental target but not your flip target: 6\.7% as a flip/);
-    expect(whyThisScore(deal("P002"))).toMatch(/^It misses both of your targets: 4\.7% as a flip/);
+    expect(whyThisScore(deal("P011"))).toMatch(/^It qualifies as a flip but not as a rental: 35\.4% as a flip/);
+    expect(whyThisScore(deal("P027"))).toMatch(/^It qualifies as a rental but not as a flip: 6\.7% as a flip/);
+    expect(whyThisScore(deal("P002"))).toMatch(/^It is below your minimum both ways: 4\.7% as a flip/);
   });
   it("says when a side loses money", () => {
-    expect(whyThisScore(deal("P010"))).toBe("It misses both of your targets: a loss as a flip and 2.9% a year as a rental (you want 8%).");
+    expect(whyThisScore(deal("P010"))).toBe("It is below your minimum both ways: a loss as a flip and 2.9% a year as a rental (your minimum is 8%).");
   });
   it("explains a score over 50 that still misses both targets", () => {
     expect(whyThisScore(deal("P026"))).toMatch(/The house score is still 51 because both come close\.$/);
     expect(whyThisScore(deal("P002"))).not.toMatch(/still/);
   });
   it("uses her own targets", () => {
-    expect(whyThisScore(deal("P021", {}, { flipTarget: 0.125 }))).toContain("(you want 12.5%)");
+    expect(whyThisScore(deal("P021", {}, { flipTarget: 0.125 }))).toContain("(your minimum is 12.5%)");
   });
   it("names what is missing", () => {
     expect(whyThisScore(deal("P021", {}, {}, { monthlyRent: null }))).toBe(
-      "It meets your flip target: 49.3% as a flip (you want 10%). The rental can't be scored. Rent is missing.",
+      "It qualifies: 49.3% as a flip (your minimum is 10%). The rental can't be scored. Rent is missing.",
     );
     expect(whyThisScore(deal("P010", {}, {}, { monthlyRent: null }))).toBe(
-      "It misses your flip target: a loss as a flip. The rental can't be scored. Rent is missing.",
+      "It is below your minimum: a loss as a flip. The rental can't be scored. Rent is missing.",
     );
     expect(whyThisScore(deal("P021", {}, {}, { listPrice: null }))).toBe("It can't be scored yet. Purchase price is missing.");
     expect(whyThisScore(deal("P021", {}, {}, { resaleValue: null, monthlyRent: null }))).toBe(
@@ -107,27 +107,16 @@ describe("when there is no number", () => {
     expect(yearsToEqualFlip(deal("P001", { monthlyRent: 100 })).value).toBe("Never");
     expect(yearsToEqualFlip(deal("P001", {}, {}, { resaleValue: null })).value).toBe("Needs data");
   });
-  it("most she can pay says why", () => {
-    expect(mostYouCanPay(deal("P001", { resaleValue: 10000 }), "flip").value).toBe("$0");
-    expect(mostYouCanPay(deal("P001", {}, {}, { monthlyRent: null }), "rental").value).toBe("Needs data");
+  it("the highest price says why", () => {
+    expect(offerNote(deal("P001", { resaleValue: 10000 }), "flip")).toBe("No price reaches your 10% minimum with these numbers.");
+    expect(offerNote(deal("P001", {}, {}, { monthlyRent: null }), "rental")).toBe("Rent is missing.");
   });
 });
 
-describe("mostYouCanPay", () => {
-  it("compares with the price", () => {
-    expect(mostYouCanPay(deal("P001"), "flip")).toEqual({
-      value: "$181,647",
-      note: "The highest price that still reaches your 10% target. That is $25,647 more than the purchase price.",
-    });
-    expect(mostYouCanPay(deal("P002"), "flip").note).toMatch(/less than the purchase price/);
-  });
-  it("paying the amount shown reaches the target for every house", () => {
-    for (const { id } of listings) {
-      for (const side of ["flip", "rental"] as const) {
-        const price = Number(mostYouCanPay(deal(id), side).value.replace(/[$,]/g, ""));
-        if (price > 0) expect(deal(id, { price }).result[side]!.score).toBeGreaterThanOrEqual(50);
-      }
-    }
+describe("the highest qualifying price", () => {
+  it("is never presented as a price to pay when it is above asking", () => {
+    expect(offerNote(deal("P001"), "flip")).toBe("The asking price already reaches your 10% minimum. This is where it stops, not a price to offer.");
+    expect(offerNote(deal("P002"), "flip")).toBe("The asking price has to come down this much to reach your 10% minimum.");
   });
 });
 

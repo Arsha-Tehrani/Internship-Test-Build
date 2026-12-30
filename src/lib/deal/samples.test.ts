@@ -21,14 +21,18 @@ describe.each(samples)("sample $name", ({ houses, ranking, listings: answers }) 
     expectFinite(result);
   });
 
-  it("ranks in the same order, with houses that can't be scored last", () => {
-    expect(ranked.filter((deal) => deal.rank !== null).map((deal) => deal.listing.id)).toEqual(ranking);
+  /** The answer key sorts by house score alone. Draft 2 puts every house that qualifies first. */
+  const qualifies = new Map(answers.map((answer) => [answer.id, answer.meetsATarget]));
+  const expectedOrder = [...ranking.filter((id) => qualifies.get(id)), ...ranking.filter((id) => !qualifies.get(id))];
+
+  it("ranks qualifying houses first, each part in the answer key's order, with houses that can't be scored last", () => {
+    expect(ranked.filter((deal) => deal.rank !== null).map((deal) => deal.listing.id)).toEqual(expectedOrder);
     expect(ranked.slice(ranking.length).every((deal) => deal.rank === null)).toBe(true);
   });
 
   it("only pins houses that are for sale and scored", () => {
     const status = (id: string) => houses.find((house) => house.id === id)?.status;
-    expect(topDeals(ranked).map((deal) => deal.listing.id)).toEqual(ranking.filter((id) => status(id) !== "Pending").slice(0, 3));
+    expect(topDeals(ranked).map((deal) => deal.listing.id)).toEqual(expectedOrder.filter((id) => status(id) !== "Pending").slice(0, 3));
   });
 
   it("gives each kind of house the label a person would", () => {

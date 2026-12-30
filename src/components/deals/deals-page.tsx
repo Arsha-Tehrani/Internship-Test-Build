@@ -1,190 +1,183 @@
 "use client";
 
 import { SlidersHorizontal } from "lucide-react";
-import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useMemo, useState } from "react";
+import { CompareBar } from "@/components/app/compare-bar";
 import { useDeals } from "@/components/app/deals-provider";
+import { Segmented } from "@/components/app/segmented";
 import { Message, PageHeader } from "@/components/app/states";
 import { Button } from "@/components/ui/button";
-import { TOP_COUNT, type RankedDeal } from "@/lib/deal";
+import { formatMoney, formatScore, MEETS_TARGET, TOP_COUNT, type RankedDeal, type View } from "@/lib/deal";
 import { cn } from "@/lib/utils";
-import { DealCard } from "./deal-card";
+import { DealRow, RowHeadings } from "./deal-row";
+import { FeaturedCard } from "./featured-card";
 import { FilterBar } from "./filter-bar";
-import { countFilters, filterOptions, groupDeals, readFilters, writeFilters, type DealGroups, type Filters } from "./filter-deals";
-
-/**
- * The filters live in the address, so the back button brings them back.
- * This copy covers a plain link back to "/". It is gone after a refresh.
- */
-let lastQuery = "";
-
-/** Next.js picks this up and re-renders. No server call, no extra step for the back button. */
-const showQuery = (query: string) => window.history.replaceState(null, "", query ? `/?${query}` : "/");
-
-function useFilters() {
-  const query = useSearchParams().toString();
-  const filters = useMemo(() => readFilters(new URLSearchParams(query)), [query]);
-  const arrived = useRef(false);
-  /** What the filters should be. The address can lag behind for a moment. */
-  const latest = useRef(query);
-  /** Queries we put in the address that Next.js has not shown us yet. */
-  const written = useRef<string[]>([]);
-
-  const show = useCallback((next: string) => {
-    if (next === latest.current) return;
-    latest.current = lastQuery = next;
-    written.current.push(next);
-    showQuery(next);
-  }, []);
-
-  useEffect(() => {
-    const ours = written.current.lastIndexOf(query);
-    written.current.splice(0, ours + 1);
-    if (!arrived.current && query === "" && lastQuery !== "") show(lastQuery);
-    // Not ours, so it came from a link or the back button.
-    else if (ours === -1) latest.current = lastQuery = query;
-    arrived.current = true;
-  }, [query, show]);
-
-  return {
-    filters,
-    change(next: Partial<Filters>) {
-      // Not from the address, or two quick changes would undo each other.
-      show(writeFilters({ ...readFilters(new URLSearchParams(latest.current)), ...next }));
-    },
-    clear() {
-      show("");
-      // The button that was pressed is about to disappear, so give keyboard focus a place to go.
-      document.getElementById("main")?.focus({ preventScroll: true });
-    },
-  };
-}
+import { countFilters, filterOptions, groupDeals, type DealGroups, type ListState, type Sort } from "./filter-deals";
+import { HousePreview } from "./house-preview";
+import { useListState } from "./use-list-state";
 
 const houses = (n: number) => `${n} house${n === 1 ? "" : "s"}`;
+const STRATEGIES = [{ value: "both", text: "Both" }, { value: "flip", text: "Flip" }, { value: "rental", text: "Rental" }] as const;
+const KIND: Record<View["strategy"], string> = { both: "", flip: " as a flip", rental: " as a rental" };
 
-function DealList({ deals }: { deals: RankedDeal[] }) {
+const PENDING_SKIPPED = "Pending houses can't be top picks, so their rank numbers are skipped here.";
+
+interface ListProps {
+  groups: DealGroups;
+  state: ListState;
+  filtered: boolean;
+  onPreview(id: string): void;
+}
+
+/** The answer first: is anything worth a look, and how much of it needs checking. */
+function Overview({ groups, strategy }: { groups: DealGroups; strategy: View["strategy"] }) {
+  const { qualified, toVerify } = groups.counts;
   return (
-    <ol className="space-y-3">
+    <p data-testid="overview" className="text-sm text-muted-foreground">
+      <span className="font-semibold text-foreground">
+        <span className={cn("text-lg tabular-nums", qualified > 0 && "text-good")}>{qualified}</span> {qualified === 1 ? "qualifies" : "qualify"}
+        {KIND[strategy]}
+      </span>{" "}
+      · <span className="whitespace-nowrap">{toVerify} to verify</span> · <span className="whitespace-nowrap">{groups.total} analyzed</span>
+    </p>
+  );
+}
+
+function Cards({ deals, state, onPreview }: { deals: RankedDeal[]; state: ListState; onPreview(id: string): void }) {
+  return (
+    <ol className="grid gap-2 lg:grid-cols-3 lg:gap-3">
       {deals.map((deal) => (
         <li key={deal.listing.id}>
-          <DealCard deal={deal} />
+          <FeaturedCard deal={deal} strategy={state.strategy} onPreview={onPreview} />
         </li>
       ))}
     </ol>
   );
 }
 
-function TopPicks({ groups, filtered }: { groups: DealGroups; filtered: boolean }) {
-  const { top, availableMeets, skipsPending } = groups;
-  if (top.length === 0) {
+function Featured({ groups, state, filtered, onPreview }: ListProps) {
+  const { picks, closest, counts, skipsPending } = groups;
+  if (picks.length + closest.length === 0) {
     return (
       <p className="rounded-xl border bg-card p-4">
         <strong className="font-semibold">No top picks{filtered && " for these filters"}.</strong>{" "}
-        {groups.meets.length + groups.below.length > 0
+        {groups.qualified.length + groups.below.length > 0
           ? "Every house we can score here is pending."
           : "These houses are missing values we need to score them."}
       </p>
     );
   }
-
+  const count = picks.length;
   const title = filtered
-    ? top.length === 1 ? "The best match for your filters" : `The best ${top.length} that match your filters`
-    : top.length === 1 ? "Look at this one first" : `Look at these ${top.length} first`;
+    ? count === 1 ? "The best match for your filters" : `The best ${count} that match your filters`
+    : count === 1 ? "Look at this one first" : `Look at these ${count} first`;
   const notes = [
-    filtered && top.length < TOP_COUNT && `Only ${top.length} available ${top.length === 1 ? "house matches" : "houses match"}.`,
-    filtered && "Rank numbers are from the full list.",
-    skipsPending && "Pending houses can't be top picks, so their rank numbers are skipped here.",
+    filtered && count + closest.length < TOP_COUNT &&
+      `Only ${count + closest.length} available ${count + closest.length === 1 ? "house matches" : "houses match"}.`,
+    skipsPending === "picks" && PENDING_SKIPPED,
   ].filter(Boolean);
 
   return (
-    <div className="space-y-4">
-      {!availableMeets && (
-        <p className="rounded-xl border-2 border-foreground bg-card p-4">
-          <strong className="font-semibold">
-            No available house {filtered ? "that matches your filters " : ""}meets your targets right now.
-          </strong>{" "}
-          {top.length === 1 ? "This is the closest one." : "These are the closest ones."}
-        </p>
-      )}
-      <section aria-labelledby="top-picks" className="-mx-4 bg-primary px-4 pt-3 pb-4 text-primary-foreground sm:mx-0 sm:rounded-2xl">
-        <h2 id="top-picks" className="text-xl font-semibold tracking-tight">
-          {title}
-        </h2>
-        {notes.length > 0 && <p className="mt-0.5 text-sm">{notes.join(" ")}</p>}
-        <ol className="mt-3 grid gap-3 lg:grid-cols-3">
-          {top.map((deal) => (
-            <li key={deal.listing.id}>
-              <DealCard deal={deal} top />
-            </li>
-          ))}
-        </ol>
-      </section>
-    </div>
-  );
-}
-
-/** Everything that isn't pinned, split by the target line. */
-function RestOfList({ groups }: { groups: DealGroups }) {
-  const { top, meets, below, unscored } = groups;
-  const scored = meets.length + below.length;
-  const pinnedMeets = top.some((deal) => deal.result.meetsATarget);
-  const highScoreBelow = below.some((deal) => (deal.result.houseScore ?? 0) >= 49.5);
-
-  return (
     <>
-      {scored > 0 && (
-        <>
-          <section aria-labelledby="meets" className="space-y-3">
-            <h2 id="meets" className="text-lg font-semibold">
-              Meets at least one of your targets
-            </h2>
-            {meets.length > 0 ? (
-              <DealList deals={meets} />
-            ) : (
-              <p className="text-muted-foreground">{pinnedMeets ? "No others. The ones that do are at the top." : "None of these houses do."}</p>
-            )}
-          </section>
-
-          <section aria-labelledby="below" className="space-y-3">
-            {/* The same dark mark as on the bars, laid flat: this is the target. */}
-            <div className="border-t-2 border-foreground pt-4">
-              <h2 id="below" className="text-lg font-semibold">
-                Below the line: no target met
-              </h2>
-              {highScoreBelow && (
-                <p className="max-w-prose text-sm text-muted-foreground">
-                  A house score of 50 or more can still land here. Flip or rental has to reach 50 on its own.
-                </p>
-              )}
-            </div>
-            {below.length > 0 ? <DealList deals={below} /> : <p className="text-muted-foreground">None. Every other house here meets a target.</p>}
-          </section>
-        </>
+      {count > 0 && (
+        <section aria-labelledby="top-picks">
+          <h2 id="top-picks" className="mb-1.5 font-semibold">
+            {title}
+          </h2>
+          {notes.length > 0 && <p className="-mt-1 mb-2 text-sm text-muted-foreground">{notes.join(" ")}</p>}
+          <Cards deals={picks} state={state} onPreview={onPreview} />
+        </section>
       )}
-
-      {unscored.length > 0 && (
-        <section aria-labelledby="unscored" className="space-y-3">
-          <div>
-            <h2 id="unscored" className="text-lg font-semibold">
-              Needs data
+      {closest.length > 0 && (
+        <section aria-labelledby="closest">
+          <div className="mb-2">
+            <h2 id="closest" className="font-semibold">
+              {count === 0 ? `No available house qualifies${KIND[state.strategy]}${filtered ? " with these filters" : ""}` : "Closest to qualifying"}
             </h2>
-            <p className="text-sm text-muted-foreground">We can&apos;t score these yet. Open one to fill in what is missing.</p>
+            <p className="text-sm text-muted-foreground">
+              {closest.length === 1 ? "This one is" : "These are"} below your minimum
+              {count === 0 ? `, but ${closest.length === 1 ? "it comes" : "they come"} closest.` : "."}
+              {counts.pendingQualified > 0 && count === 0 && ` ${houses(counts.pendingQualified)} would qualify but ${counts.pendingQualified === 1 ? "is" : "are"} pending.`}
+              {count === 0 && notes.length > 0 && ` ${notes.join(" ")}`}
+              {skipsPending === "closest" && ` ${PENDING_SKIPPED}`}
+            </p>
           </div>
-          <DealList deals={unscored} />
+          <Cards deals={closest} state={state} onPreview={onPreview} />
         </section>
       )}
     </>
   );
 }
 
+function Rows({ id, title, note, deals, state, onPreview, onSort }: {
+  id: string;
+  title: string;
+  note?: React.ReactNode;
+  deals: RankedDeal[];
+  state: ListState;
+  onPreview(id: string): void;
+  onSort(sort: Sort | null): void;
+}) {
+  if (deals.length === 0) return null;
+  return (
+    <section aria-labelledby={id}>
+      <div className="mb-1.5">
+        <h2 id={id} className="font-semibold">
+          {title} <span className="font-normal text-muted-foreground">({deals.length})</span>
+        </h2>
+        {note && <p className="text-sm text-muted-foreground">{note}</p>}
+      </div>
+      <div className="-mx-4 border-y bg-card sm:mx-0 sm:overflow-clip sm:rounded-xl sm:border">
+        <RowHeadings strategy={state.strategy} sort={state.sort} onSort={onSort} />
+        <ol className="divide-y">
+          {deals.map((deal) => (
+            <li key={deal.listing.id}>
+              <DealRow deal={deal} strategy={state.strategy} onPreview={onPreview} />
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+  );
+}
+
+/** Memoized, so opening a preview doesn't draw every house again. */
+const Listings = memo(function Listings({ groups, state, filtered, onPreview, onSort }: ListProps & { onSort(sort: Sort | null): void }) {
+  const shared = { state, onPreview, onSort };
+  const { pendingQualified } = groups.counts;
+  const highScoreBelow = state.strategy === "both" && [...groups.closest, ...groups.below].some((deal) => Number(formatScore(deal.score)) >= MEETS_TARGET);
+  const featured = groups.picks.length + groups.closest.length > 0;
+  return (
+    <>
+      <Featured groups={groups} state={state} filtered={filtered} onPreview={onPreview} />
+      <Rows
+        {...shared}
+        id="qualified"
+        title={featured ? "More that qualify" : "Qualified"}
+        deals={groups.qualified}
+        note={pendingQualified > 0 && `${pendingQualified} ${pendingQualified === 1 ? "is" : "are"} pending, so not counted at the top.`}
+      />
+      <Rows
+        {...shared}
+        id="below"
+        title="Below minimum"
+        deals={groups.below}
+        note={highScoreBelow && "A score of 50 or more can still land here. Flip or rental has to reach its minimum on its own."}
+      />
+      <Rows {...shared} id="unscored" title="Needs data" deals={groups.unscored} note="We can't score these yet. Open one to fill in what is missing." />
+    </>
+  );
+});
+
 export function DealsPage() {
-  const { deals } = useDeals();
-  const { filters, change, clear } = useFilters();
+  const { deals, shortlist } = useDeals();
+  const { state, preview, change, clear, openPreview, closePreview } = useListState();
   const [open, setOpen] = useState(false);
 
-  const groups = useMemo(() => groupDeals(deals, filters), [deals, filters]);
-  const options = useMemo(() => filterOptions(deals, filters), [deals, filters]);
-  const active = countFilters(filters);
+  const groups = useMemo(() => groupDeals(deals, state), [deals, state]);
+  const options = useMemo(() => filterOptions(deals, state), [deals, state]);
+  const onSort = useMemo(() => (sort: Sort | null) => change({ sort }), [change]);
+  const active = countFilters(state);
   const filtered = active > 0;
 
   if (deals.length === 0) {
@@ -196,51 +189,63 @@ export function DealsPage() {
     );
   }
 
+  // Always both options, whatever the list shows. An address with an unknown house opens nothing.
+  const previewed = preview === null ? null : (deals.find((deal) => deal.listing.id === preview) ?? null);
+
   return (
     <>
-      <div className="relative">
-        <PageHeader title="Deals">
-          <p className="pt-2 text-sm text-pretty md:pt-0">
-            A flip or rental score of 50 meets your target, the dark mark on each bar. The house score combines the two.
-          </p>
-        </PageHeader>
-        <Button
-          variant="outline"
-          className="absolute -top-1.5 right-0 bg-card md:hidden"
-          aria-expanded={open}
-          aria-controls="filters"
-          onClick={() => setOpen(!open)}
-        >
-          <SlidersHorizontal aria-hidden />
-          Filters{filtered && ` (${active})`}
-        </Button>
-      </div>
-
-      <div className="space-y-6">
-        <div className={cn(!open && !filtered && "hidden md:block")}>
-          <FilterBar id="filters" filters={filters} options={options} onChange={change} className={open ? "grid" : "hidden md:grid"} />
-          <div className={cn("flex items-center justify-between gap-3", filtered && "mt-1 min-h-11")}>
-            <p role="status">{filtered && `Showing ${groups.total} of ${houses(deals.length)}`}</p>
-            {filtered && groups.total > 0 && (
-              <Button variant="link" className="px-2" onClick={clear}>
-                Clear filters
-              </Button>
-            )}
+      <header className="mb-2.5 md:mb-4">
+        <h1 className="sr-only">Deals</h1>
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+          <Overview groups={groups} strategy={state.strategy} />
+          <div className="flex w-full gap-2 sm:w-auto">
+            <Segmented label="Strategy" value={state.strategy} options={STRATEGIES} onChange={(strategy) => change({ strategy })} className="flex-1 sm:w-64 sm:flex-none" />
+            <Button
+              variant="outline"
+              className={cn("bg-card px-3 md:hidden", filtered && "border-primary text-primary")}
+              aria-expanded={open}
+              aria-controls="filters"
+              onClick={() => setOpen(!open)}
+            >
+              <SlidersHorizontal aria-hidden />
+              Filters{filtered && ` (${active})`}
+            </Button>
           </div>
         </div>
+      </header>
 
+      <div className={cn("mb-4", !open && !filtered && "hidden md:block")}>
+        <FilterBar id="filters" filters={state} options={options} onChange={change} className={open ? "grid" : "hidden md:grid"} />
+        <div className={cn("flex items-center justify-between gap-3", filtered && "min-h-11")}>
+          <p role="status" className="text-sm">
+            {filtered && `Showing ${groups.total} of ${houses(deals.length)}`}
+            {state.maxCash !== null && ` that need ${formatMoney(state.maxCash)} in cash or less`}
+          </p>
+          {filtered && groups.total > 0 && (
+            <Button variant="link" className="-mr-2 px-2" onClick={clear}>
+              Clear filters
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <div className="space-y-5">
         {groups.total === 0 ? (
           <Message title="No houses match your filters" action={<Button onClick={clear}>Clear filters</Button>}>
-            {filters.minPrice !== null || filters.maxPrice !== null ? "Try a wider price range, or clear" : "Clear"} the filters to see all{" "}
-            {houses(deals.length)}.
+            {emptyHint(state)} the filters to see all {houses(deals.length)}.
           </Message>
         ) : (
-          <>
-            <TopPicks groups={groups} filtered={filtered} />
-            <RestOfList groups={groups} />
-          </>
+          <Listings groups={groups} state={state} filtered={filtered} onPreview={openPreview} onSort={onSort} />
         )}
       </div>
+
+      <CompareBar ids={shortlist} />
+      <HousePreview deal={previewed} onClose={closePreview} />
     </>
   );
+}
+
+function emptyHint({ maxCash, minPrice, maxPrice }: ListState): string {
+  if (maxCash !== null) return "Nothing here fits that much cash. Try a higher amount, or clear";
+  return minPrice !== null || maxPrice !== null ? "Try a wider price range, or clear" : "Clear";
 }

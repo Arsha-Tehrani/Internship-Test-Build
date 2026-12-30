@@ -20,7 +20,7 @@ for (const [name, fail] of [["the server fails", 500], ["the connection drops", 
 test("a retry that fails again still offers a retry", async ({ page }) => {
   await open(page, "/settings");
   await page.route("**/api/**", (route) => route.abort());
-  await box(page, "Flip target").fill("12");
+  await box(page, "Minimum flip ROI").fill("12");
   const retry = page.getByRole("button", { name: "Couldn't save, retry" });
   await retry.click();
   await expect(retry).toBeVisible();
@@ -66,11 +66,11 @@ test("a house shortlisted right before refreshing is not lost", async ({ page })
 
 test("a change made right before leaving the site is not lost", async ({ page }) => {
   await open(page, "/settings");
-  await box(page, "Flip target").fill("12");
+  await box(page, "Minimum flip ROI").fill("12");
   await page.goto("about:blank");
   await expect(async () => {
     await open(page, "/settings");
-    await expect(box(page, "Flip target")).toHaveValue("12%", { timeout: 500 });
+    await expect(box(page, "Minimum flip ROI")).toHaveValue("12%", { timeout: 500 });
   }).toPass({ timeout: 5000 });
 });
 
@@ -104,13 +104,13 @@ test("two tabs don't wipe out each other's changes", async ({ page, context }) =
   const other = await context.newPage();
   await open(page, "/settings");
   await open(other, "/settings");
-  await box(page, "Flip target").fill("15");
+  await box(page, "Minimum flip ROI").fill("15");
   await expectSaved(page);
-  await box(other, "Rental target").fill("6");
+  await box(other, "Minimum annual rental return").fill("6");
   await expectSaved(other);
   await refresh(page);
-  await expect(box(page, "Rental target")).toHaveValue("6%");
-  await expect(box(page, "Flip target")).toHaveValue("15%");
+  await expect(box(page, "Minimum annual rental return")).toHaveValue("6%");
+  await expect(box(page, "Minimum flip ROI")).toHaveValue("15%");
 });
 
 test("two visitors can't see each other's changes", async ({ page, browser }) => {

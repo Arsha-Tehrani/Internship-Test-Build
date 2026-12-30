@@ -1,276 +1,244 @@
 "use client";
 
-import { Lock, Pencil, RotateCcw } from "lucide-react";
-import { useRef, useState } from "react";
+import { Info, Pencil, RotateCcw } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useDeals } from "@/components/app/deals-provider";
-import { SourceLinks } from "@/components/app/source-links";
+import { Disclosure, DisclosureGroup } from "@/components/app/disclosure";
+import { SIDE_TEXT } from "@/components/app/side-text";
+import { SourceList } from "@/components/app/source-links";
 import { PageHeader, ReturnNote } from "@/components/app/states";
-import { ValueField } from "@/components/app/value-field";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  formatScore, P_FLIP, P_RENTAL, resolveSetting, scoreReturn, SETTING_FIELDS, STATE_NAMES, STATES,
-  type SettingKey, type SettingsChanges,
-} from "@/lib/deal";
-import { cn } from "@/lib/utils";
-import { COST_GROUPS, countChanged, stateKeys, TARGET_KEYS, TYPICAL_KEYS } from "./groups";
+import { resolveSetting, SETTING_FIELDS, SIDES, STATE_NAMES, STATES, type SettingKey, type SettingsChanges, type Side } from "@/lib/deal";
+import { inputText } from "@/lib/field-text";
+import { COST_GROUPS, countChanged, CURVE_KEYS, SCORING_KEYS, SHOWN_KEYS, STATE_KEYS, stateKeys, TARGET_KEYS, TYPICAL_KEYS, WARNING_KEYS } from "./groups";
+import { CurveLock } from "./curve-lock";
+import { ScoreCurves } from "./score-curves";
+import { SettingRow, SettingRows } from "./setting-row";
 
-const SECTIONS = [
-  { id: "targets", title: "Your targets" },
-  { id: "costs", title: "Costs" },
-  { id: "states", title: "Tax and insurance" },
-  { id: "typicals", title: "National typicals" },
-  { id: "fixed", title: "Fixed values" },
-] as const;
-
-function Section({ id, children, intro }: { id: (typeof SECTIONS)[number]["id"]; intro: React.ReactNode; children: React.ReactNode }) {
+function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-2 space-y-3">
-      <div className="max-w-prose space-y-1">
-        <h2 id={`${id}-title`} className="text-xl font-semibold tracking-tight">
-          {SECTIONS.find((section) => section.id === id)?.title}
-        </h2>
-        <div className="space-y-1 text-muted-foreground">{intro}</div>
-      </div>
+    <section aria-labelledby={id}>
+      <h2 id={id} className="mb-1.5 text-sm font-semibold text-muted-foreground">
+        {title}
+      </h2>
       {children}
     </section>
   );
 }
 
-function SettingField({ name }: { name: SettingKey }) {
-  const { settings, setSetting, resetSettings } = useDeals();
-  const field = SETTING_FIELDS[name];
-  const { value, source } = resolveSetting(name, settings);
-  return (
-    <ValueField
-      field={field}
-      value={value}
-      original={field.value}
-      originalName="Default"
-      changed={source === "settings"}
-      onChange={(next) => setSetting(name, next)}
-      onReset={() => resetSettings([name])}
-      className="py-4"
-    >
-      {field.note && <p className="text-sm text-muted-foreground">{field.note}</p>}
-      <SourceLinks sources={field.sources} />
-    </ValueField>
-  );
+/** What a closed row says: how many were changed, or the values themselves. */
+function Summary({ keys, text }: { keys: readonly SettingKey[]; text?: string }) {
+  const { settings } = useDeals();
+  const changed = countChanged(settings, keys);
+  if (changed > 0) {
+    return (
+      <span className="inline-flex items-center gap-1 text-changed">
+        <Pencil aria-hidden className="size-3.5" /> {changed} changed
+      </span>
+    );
+  }
+  const values = keys.map((key) => {
+    const field = SETTING_FIELDS[key];
+    return inputText(field, resolveSetting(key, settings).value) + (field.unit === "months" ? " mo" : "");
+  });
+  return text ?? values.join(" · ");
 }
 
-const GRID = "grid gap-x-12 divide-y rounded-xl border bg-card px-4 md:grid-cols-2 md:divide-y-0 md:px-6 md:py-2";
-
-/** One column with lines between on a phone, side by side on a wide screen. */
-function Fields({ keys }: { keys: readonly SettingKey[] }) {
-  return (
-    <div className={cn(GRID, keys.length === 3 && "lg:grid-cols-3")}>
-      {keys.map((key) => (
-        <SettingField key={key} name={key} />
-      ))}
-    </div>
-  );
-}
-
-function ResetAll() {
-  const { settings, setSetting, resetSettings } = useDeals();
-  const [undo, setUndo] = useState<SettingsChanges | null>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  const changed = countChanged(settings);
-  return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <Button
-        ref={button}
-        variant="outline"
-        className="bg-card data-disabled:opacity-50"
-        disabled={changed === 0}
-        focusableWhenDisabled
-        onClick={() => {
-          setUndo(settings);
-          resetSettings();
-        }}
-      >
-        <RotateCcw aria-hidden /> Reset everything on this page
-      </Button>
-      <p role="status" className="text-sm text-muted-foreground">
-        {changed > 0 ? `${changed} changed` : undo ? "Everything is back to our defaults." : "Nothing changed yet."}
-      </p>
-      {changed === 0 && undo && (
-        <Button
-          variant="link"
-          className="px-1"
-          onClick={() => {
-            for (const [key, value] of Object.entries(undo)) setSetting(key as SettingKey, value);
-            setUndo(null);
-            button.current?.focus();
-          }}
-        >
-          Undo
-        </Button>
-      )}
-    </div>
-  );
+/** A link such as /settings#scoring opens the row it points to. */
+function useOpenFromAddress() {
+  useEffect(() => {
+    const open = () => {
+      const row = document.getElementById(window.location.hash.slice(1));
+      if (!(row instanceof HTMLDetailsElement)) return;
+      row.open = true;
+      row.scrollIntoView();
+    };
+    open();
+    window.addEventListener("hashchange", open);
+    return () => window.removeEventListener("hashchange", open);
+  }, []);
 }
 
 function StateFields() {
   const { settings } = useDeals();
   return (
-    <Tabs defaultValue={STATES[0]}>
-      <TabsList aria-label="State" className="w-full sm:w-fit">
+    <>
+      <p className="mb-2 max-w-prose text-sm text-muted-foreground">
+        Averages for people who live in their own home, so yours may be higher. Investors usually miss the homeowner tax breaks, and an empty house
+        under repair often costs more to insure. Rates also vary by city.
+      </p>
+      <Tabs defaultValue={STATES[0]}>
+        <TabsList aria-label="State" className="w-full sm:w-fit">
+          {STATES.map((state) => (
+            <TabsTrigger key={state} value={state} className="px-1 sm:px-4">
+              <span aria-hidden className="sm:hidden">
+                {state}
+              </span>
+              <span className="sr-only sm:not-sr-only">{STATE_NAMES[state]}</span>
+              {countChanged(settings, stateKeys(state)) > 0 && (
+                <>
+                  <Pencil aria-hidden className="size-3.5! text-changed" />
+                  <span className="sr-only">, changed</span>
+                </>
+              )}
+            </TabsTrigger>
+          ))}
+        </TabsList>
         {STATES.map((state) => (
-          <TabsTrigger key={state} value={state} className="px-1 sm:px-4">
-            <span aria-hidden className="sm:hidden">
-              {state}
-            </span>
-            <span className="sr-only sm:not-sr-only">{STATE_NAMES[state]}</span>
-            {countChanged(settings, stateKeys(state)) > 0 && (
-              <>
-                <Pencil aria-hidden className="size-3.5! text-changed" />
-                <span className="sr-only">, changed</span>
-              </>
-            )}
-          </TabsTrigger>
+          <TabsContent key={state} value={state} className="text-base">
+            <SettingRows keys={stateKeys(state)} />
+          </TabsContent>
         ))}
-      </TabsList>
-      {STATES.map((state) => (
-        <TabsContent key={state} value={state} className="text-base">
-          <Fields keys={stateKeys(state)} />
-        </TabsContent>
-      ))}
-    </Tabs>
+      </Tabs>
+    </>
   );
 }
 
-const FIXED = [
-  {
-    name: "Flip score curve", p: P_FLIP,
-    why: "Flip returns vary a lot from house to house, so the score climbs slowly and leaves room to tell a good flip from a great one.",
-  },
-  {
-    name: "Rental score curve", p: P_RENTAL,
-    why: "Rental returns sit close together, so a small difference moves the score a lot.",
-  },
-];
-
-function FixedValues() {
+function WarningFields() {
+  const { settings } = useDeals();
+  const value = (key: SettingKey) => resolveSetting(key, settings).value;
   return (
-    <div className={GRID}>
-      {FIXED.map(({ name, p, why }) => (
-        <div key={name} className="space-y-2 py-4">
-          <div className="flex items-baseline justify-between gap-3">
-            <h3 className="font-medium">{name}</h3>
-            <p className="flex items-center gap-1.5 font-medium tabular-nums">
-              <Lock aria-hidden className="size-3.5 text-muted-foreground" />
-              <span className="sr-only">Fixed at </span>
-              {p}
-            </p>
-          </div>
-          <p className="text-sm text-muted-foreground">{why}</p>
-          <dl className="grid grid-cols-3 gap-2 text-sm">
-            {([["Half your target", 0.5], ["On target", 1], ["Double", 2]] as const).map(([label, ratio]) => (
-              <div key={label}>
-                <dt className="text-muted-foreground">{label}</dt>
-                <dd className="font-medium">scores {formatScore(scoreReturn(ratio, 1, p))}</dd>
-              </div>
-            ))}
-          </dl>
-          <SourceLinks sources={[]} />
-        </div>
-      ))}
-    </div>
+    <>
+      <p className="mb-1 max-w-prose text-sm text-muted-foreground">
+        Your minimum decides what qualifies. A warning level only decides when a very high return gets a flag to double-check it. It never changes
+        a return, the ranking or what qualifies.
+      </p>
+      <div className="divide-y">
+        {SIDES.map((side: Side) => (
+          <SettingRow key={side} name={`${side}Warning`}>
+            {value(`${side}Warning`) < value(`${side}Target`) && (
+              <p className="mb-1 flex gap-1.5 text-sm text-muted-foreground">
+                <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
+                This is under your {SIDE_TEXT[side].minimum}, so almost every {side} that qualifies will get this flag.
+              </p>
+            )}
+          </SettingRow>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function RestoreDefaults() {
+  const { settings, setSetting, resetSettings } = useDeals();
+  const [undo, setUndo] = useState<SettingsChanges | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const changed = countChanged(settings);
+  return (
+    <>
+      <p className="max-w-prose text-sm text-muted-foreground">
+        Puts every value on this page back to our default. Changes you made on a single house stay.
+      </p>
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <Button
+          ref={button}
+          variant="outline"
+          className="bg-card data-disabled:opacity-50"
+          disabled={changed === 0}
+          focusableWhenDisabled
+          onClick={() => {
+            setUndo(settings);
+            resetSettings();
+          }}
+        >
+          <RotateCcw aria-hidden /> Restore all defaults
+        </Button>
+        <p role="status" className="text-sm text-muted-foreground">
+          {changed > 0 ? `${changed} changed` : undo ? "Everything is back to our defaults." : "Nothing changed yet."}
+        </p>
+        {changed === 0 && undo && (
+          <Button
+            variant="link"
+            className="px-1"
+            onClick={() => {
+              for (const [key, value] of Object.entries(undo)) setSetting(key as SettingKey, value);
+              setUndo(null);
+              button.current?.focus();
+            }}
+          >
+            Undo
+          </Button>
+        )}
+      </div>
+    </>
   );
 }
 
 export function SettingsPage() {
-  const { deals } = useDeals();
-  const meeting = deals.filter((deal) => deal.result.meetsATarget).length;
+  const { deals, settings } = useDeals();
+  useOpenFromAddress();
+  const available = deals.filter((deal) => deal.listing.status !== "Pending");
+  const qualified = available.filter((deal) => deal.qualified).length;
+  const value = (key: SettingKey) => resolveSetting(key, settings).value;
+  const curves = { flip: value("flipCurve"), rental: value("rentalCurve") };
+  // Not saved, so the curves are locked again the next time this page opens.
+  const [locked, setLocked] = useState(true);
 
   return (
-    <>
+    <div className="mx-auto max-w-3xl">
       <PageHeader title="Settings">
-        <p>These numbers go into every house, and the ranking updates as you change them. A change you make on a house beats the one here.</p>
+        <p className="text-sm">For every house. A change you make on one house beats the value here.</p>
       </PageHeader>
 
-      <div className="space-y-10">
-        <div className="space-y-4">
-          <ResetAll />
-          <nav aria-label="On this page">
-            <ul className="flex flex-wrap gap-x-5">
-              {SECTIONS.map(({ id, title }) => (
-                <li key={id}>
-                  <a
-                    href={`#${id}`}
-                    className="flex min-h-11 min-w-11 items-center rounded text-primary underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring"
-                  >
-                    {title}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        </div>
-
-        <Section
-          id="targets"
-          intro={
-            <>
-              <ReturnNote />
-              <p className="text-sm">
-                <strong className="font-medium text-foreground">Score</strong> turns a return into a number up to 99. 50 means it meets your
-                target.
-              </p>
-              <p className="text-sm">
-                Right now {meeting} of {deals.length} houses meet at least one target.
-              </p>
-            </>
-          }
-        >
-          <Fields keys={TARGET_KEYS} />
-        </Section>
-
-        <Section id="costs" intro={<p>Mostly averages we looked up. Change one if you know your own number.</p>}>
-          {COST_GROUPS.map(({ title, keys }) => (
-            <div key={title} className="space-y-2">
-              <h3 className="font-semibold">{title}</h3>
-              <Fields keys={keys} />
-            </div>
-          ))}
-        </Section>
-
-        <Section
-          id="states"
-          intro={
-            <>
-              <p>Pick a state to see its numbers.</p>
-              <p className="text-sm">
-                These are averages for people who live in their own home, so your costs may be higher. Investors usually miss the tax breaks
-                homeowners get, and an empty house under repair often costs more to insure. Tax is worked out on the purchase price. Rates
-                also vary by city and county.
-              </p>
-            </>
-          }
-        >
-          <StateFields />
-        </Section>
-
-        <Section
-          id="typicals"
-          intro={
-            <p>
-              What investors usually make. Used only for the market score on each house&apos;s page, which compares a house with these
-              instead of your targets. They never change the ranking.
+      <div className="space-y-5">
+        <Section id="criteria" title="Investment criteria">
+          <div className="rounded-xl border bg-card px-4">
+            <SettingRows keys={TARGET_KEYS} />
+            <p role="status" className="border-t py-2 text-sm text-muted-foreground">
+              <span className="font-medium text-foreground">
+                {qualified} of {available.length}
+              </span>{" "}
+              available houses qualify.
             </p>
-          }
-        >
-          <Fields keys={TYPICAL_KEYS} />
+          </div>
         </Section>
 
-        <Section
-          id="fixed"
-          intro={<p>These set how fast a score moves as a return gets further from your target. You can&apos;t change them, so scores always mean the same thing.</p>}
-        >
-          <FixedValues />
+        <Section id="assumptions" title="Financial assumptions">
+          <DisclosureGroup>
+            {COST_GROUPS.map(({ title, keys }) => (
+              <Disclosure key={title} title={title} summary={<Summary keys={keys} />}>
+                <SettingRows keys={keys} />
+              </Disclosure>
+            ))}
+            <Disclosure title="Taxes and insurance" summary={<Summary keys={STATE_KEYS} text="By state" />}>
+              <StateFields />
+            </Disclosure>
+          </DisclosureGroup>
+        </Section>
+
+        <Section id="advanced" title="Advanced">
+          <DisclosureGroup>
+            <Disclosure id="warnings" title="Warning levels" summary={<Summary keys={WARNING_KEYS} />}>
+              <WarningFields />
+            </Disclosure>
+            <Disclosure title="Market benchmarks" summary={<Summary keys={TYPICAL_KEYS} />}>
+              <p className="mb-1 max-w-prose text-sm text-muted-foreground">
+                What investors usually make. Used only for the market score on each house&apos;s page. They never change the ranking.
+              </p>
+              <SettingRows keys={TYPICAL_KEYS} />
+            </Disclosure>
+            <Disclosure id="scoring" title="Scoring model" summary={<Summary keys={[...CURVE_KEYS, ...SCORING_KEYS]} text={`${curves.flip} · ${curves.rental} ${locked ? "locked" : "unlocked"}`} />}>
+              <p className="mb-2 max-w-prose text-sm text-muted-foreground">
+                Scores only decide the order of the list. They never change a profit, a return or what qualifies.
+              </p>
+              <ScoreCurves minimums={{ flip: value("flipTarget"), rental: value("rentalTarget") }} curves={curves} />
+              <CurveLock locked={locked} onChange={setLocked} />
+              <SettingRows keys={SCORING_KEYS} />
+            </Disclosure>
+            <Disclosure title="Data sources and methods" summary="Every source">
+              <ReturnNote className="mb-1 max-w-prose text-sm text-muted-foreground" />
+              <p className="mb-2 max-w-prose text-sm text-muted-foreground">
+                Mostly averages we looked up. &quot;Our assumption&quot; means there is no source. Profit is before income tax and before any loan.
+              </p>
+              <SourceList keys={SHOWN_KEYS} />
+            </Disclosure>
+            <Disclosure title="Restore defaults" summary={countChanged(settings) > 0 ? `${countChanged(settings)} changed` : "Nothing changed"}>
+              <RestoreDefaults />
+            </Disclosure>
+          </DisclosureGroup>
         </Section>
       </div>
-    </>
+    </div>
   );
 }

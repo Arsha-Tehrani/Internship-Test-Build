@@ -15,14 +15,20 @@ export const fieldId = (key: HouseKey) => `field-${key}`;
 
 /** Keeps a focused control clear of the site header, the summary strip and the phone navigation. */
 const FIELD_CLASS =
-  "-mx-3 rounded-lg px-3 py-2 focus-within:bg-muted/60 [&_button]:scroll-mt-24 [&_input]:scroll-mt-24";
+  "-mx-3 rounded-lg px-3 py-2 focus-within:bg-muted/60 [&_button]:scroll-mt-32 [&_input]:scroll-mt-32";
 
-function HouseField({ deal, houseKey, children }: { deal: Deal; houseKey: HouseKey; children?: React.ReactNode }) {
+interface EditProps {
+  deal: Deal;
+  /** Told which value she touched, so the results strip can show the option it matters to. */
+  onTouch(key: HouseKey): void;
+}
+
+function HouseField({ deal, houseKey, onTouch, children }: EditProps & { houseKey: HouseKey; children?: React.ReactNode }) {
   const { setHouseValue, resetHouse } = useDeals();
   const { value, original, originalSource, source } = deal.resolved.details[houseKey];
   const { id } = deal.listing;
   return (
-    <div id={fieldId(houseKey)} className={FIELD_CLASS}>
+    <div id={fieldId(houseKey)} className={FIELD_CLASS} onFocus={() => onTouch(houseKey)}>
       <ValueField
         field={HOUSE_FIELDS[houseKey]}
         value={value}
@@ -41,18 +47,18 @@ function HouseField({ deal, houseKey, children }: { deal: Deal; houseKey: HouseK
   );
 }
 
-export function Estimates({ deal }: { deal: Deal }) {
+export function Estimates({ deal, onTouch }: EditProps) {
   const { resetHouse } = useDeals();
   const heading = useRef<HTMLHeadingElement>(null);
   const [wasReset, setWasReset] = useState(false);
   const count = HOUSE_KEYS.filter((key) => deal.resolved.details[key].source === "house").length;
 
   return (
-    <section aria-labelledby="estimates-title" className="rounded-xl border bg-card p-4 sm:p-5">
-      <h2 id="estimates-title" ref={heading} tabIndex={-1} className="scroll-mt-24 text-lg font-semibold outline-none">
+    <section aria-labelledby="estimates-title" className="p-4">
+      <h2 id="estimates-title" ref={heading} tabIndex={-1} className="scroll-mt-28 font-semibold outline-none">
         Your estimates
       </h2>
-      <p className="mt-1 text-sm text-muted-foreground">These start from the listing. Changes here only affect this house.</p>
+      <p className="mt-1 text-sm text-muted-foreground">These start from the listing. A change here is for this house only, and beats Settings.</p>
       {count > 0 && (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 rounded-lg bg-changed-soft py-1 pr-1 pl-3 text-sm text-changed">
           <span className="font-medium">
@@ -78,7 +84,7 @@ export function Estimates({ deal }: { deal: Deal }) {
       </p>
       <div className="mt-3 grid items-start gap-x-16 gap-y-2 md:grid-cols-2">
         {HOUSE_ESTIMATE_KEYS.map((key) => (
-          <HouseField key={key} deal={deal} houseKey={key} />
+          <HouseField key={key} deal={deal} houseKey={key} onTouch={onTouch} />
         ))}
       </div>
     </section>
@@ -91,23 +97,20 @@ const COST_GROUPS: { title: string; keys: CostKey[] }[] = [
   { title: "Used for the rental", keys: ["vacancyRate", "managementRate", "maintenanceRate"] },
 ];
 
-export function AssumedCosts({ deal }: { deal: Deal }) {
+export function AssumedCosts({ deal, onTouch }: EditProps) {
   return (
-    <section aria-labelledby="costs-title" className="rounded-xl border bg-card p-4 sm:p-5">
-      <h2 id="costs-title" className="text-lg font-semibold">
-        Costs we assumed
-      </h2>
-      <p className="mt-1 max-w-prose text-sm text-muted-foreground">
+    <>
+      <p className="max-w-prose text-sm text-muted-foreground">
         Averages, not quotes. Change one here and it changes for this house only. Tax and insurance figures are for ordinary homeowners, so yours
         may be higher.
       </p>
       <div className="mt-4 grid gap-x-10 gap-y-6 lg:grid-cols-3">
         {COST_GROUPS.map(({ title, keys }) => (
           <div key={title}>
-            <h3 className="border-b pb-2 font-semibold">{title}</h3>
+            <h4 className="border-b pb-2 font-semibold">{title}</h4>
             <div className="mt-2 space-y-2">
               {keys.map((key) => (
-                <HouseField key={key} deal={deal} houseKey={key}>
+                <HouseField key={key} deal={deal} houseKey={key} onTouch={onTouch}>
                   <CostSource deal={deal} costKey={key} />
                 </HouseField>
               ))}
@@ -115,7 +118,7 @@ export function AssumedCosts({ deal }: { deal: Deal }) {
           </div>
         ))}
       </div>
-    </section>
+    </>
   );
 }
 
