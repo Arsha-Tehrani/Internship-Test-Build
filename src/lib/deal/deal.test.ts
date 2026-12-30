@@ -6,23 +6,12 @@ import {
   calculateDeal, combineScores, evaluateListing, formatMoney, formatMoneyShort, formatPercent, formatScore,
   P_FLIP, P_RENTAL, rankDeals, resolveInputs, scoreReturn, SETTING_FIELDS, SETTING_KEYS, sliderRange, HOUSE_FIELDS, topDeals,
 } from ".";
+import { expectAnswer, expectFinite } from "./test-answers";
 import type { DealInputs, HouseChanges, Listing, SettingsChanges } from ".";
 
 const listings = parseSeed(properties);
 const byId = (id: string) => listings.find((l) => l.id === id) as Listing;
 const evaluateAll = (settings: SettingsChanges = {}) => rankDeals(listings.map((l) => evaluateListing(l, settings)));
-
-/** Fails on NaN or Infinity anywhere in a result. */
-function expectFinite(value: unknown, path = "result") {
-  if (typeof value === "number") expect(Number.isFinite(value), `${path} = ${value}`).toBe(true);
-  else if (value && typeof value === "object") for (const [k, v] of Object.entries(value)) expectFinite(v, `${path}.${k}`);
-}
-
-const within = (actual: number | null | undefined, want: number | null, tolerance: number, what: string) => {
-  if (want === null) return expect(actual, what).toBeNull();
-  expect(actual, what).toBeTypeOf("number");
-  expect(Math.abs((actual as number) - want), `${what}: got ${actual}, want ${want}`).toBeLessThanOrEqual(tolerance);
-};
 
 describe("answer key", () => {
   it("covers all 30 listings", () => {
@@ -31,25 +20,7 @@ describe("answer key", () => {
   });
 
   it.each(expected.listings)("$id matches", (want) => {
-    const { result } = evaluateListing(byId(want.id));
-    const money = 0.01, returns = 0.000001, scores = 0.001;
-    within(result.flip?.cashIn, want.flipCashIn, money, "flipCashIn");
-    within(result.flip?.profit, want.flipProfit, money, "flipProfit");
-    within(result.flip?.return, want.flipReturn, returns, "flipReturn");
-    within(result.flip?.score, want.flipScore, scores, "flipScore");
-    within(result.flip?.marketScore, want.flipMarketScore, scores, "flipMarketScore");
-    within(result.flip?.maxOffer, want.maxOfferFlip, money, "maxOfferFlip");
-    within(result.rental?.cashIn, want.rentalCashIn, money, "rentalCashIn");
-    within(result.rental?.profit, want.rentalProfit, money, "rentalProfit");
-    within(result.rental?.return, want.rentalReturn, returns, "rentalReturn");
-    within(result.rental?.score, want.rentalScore, scores, "rentalScore");
-    within(result.rental?.marketScore, want.rentalMarketScore, scores, "rentalMarketScore");
-    within(result.rental?.maxOffer, want.maxOfferRental, money, "maxOfferRental");
-    within(result.rental?.breakEvenYears, want.breakEvenYears, scores, "breakEvenYears");
-    within(result.yearsToEqualFlip, want.yearsToEqualFlip, scores, "yearsToEqualFlip");
-    within(result.houseScore, want.houseScore, scores, "houseScore");
-    expect(result.label).toBe(want.label);
-    expect(result.meetsATarget).toBe(want.meetsATarget);
+    expectAnswer(evaluateListing(byId(want.id)).result, want);
   });
 
   it("ranks in the same order", () => {

@@ -1,6 +1,6 @@
 import { pathToFileURL } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
-import { APP_PORT, DB_PORT, DOWN_PORT, GAPS_PORT } from "./e2e/support/ports";
+import { APP_PORT, DB_PORT, DOWN_PORT, GAPS_PORT, SAMPLES_PORT } from "./e2e/support/ports";
 
 /** One copy of the app. local-db.ts looks at the database name to decide what to answer. */
 const app = (port: number, database: string) => ({
@@ -42,5 +42,6 @@ export default defineConfig({
     app(APP_PORT, "normal"),
     app(GAPS_PORT, "gaps"),
     app(DOWN_PORT, "down"),
+    app(SAMPLES_PORT, "samples"),
   ],
 });

@@ -3,6 +3,7 @@ import { createTestDb } from "@/db/test-db";
 import { seedListings } from "@/db/seed";
 import { parseSeed } from "@/lib/seed-data";
 import properties from "../../data/properties.json";
+import { samples } from "../../data/samples/load";
 
 /** One value missing on each of three houses, as if the listing never had it. */
 const GAPS = `
@@ -11,9 +12,9 @@ const GAPS = `
   update listings set list_price = null where id = 'P004';
 `;
 
-async function houses() {
+async function houses(rows: unknown = properties) {
   const db = await createTestDb();
-  await seedListings(db, parseSeed(properties));
+  await seedListings(db, parseSeed(rows));
   return db.$client;
 }
 
@@ -23,7 +24,7 @@ async function houses() {
  * The app is the normal production build and does not know the difference.
  */
 async function main() {
-  const [normal, gaps] = await Promise.all([houses(), houses()]);
+  const [normal, gaps, invented] = await Promise.all([houses(), houses(), houses(samples.flatMap((sample) => sample.houses))]);
   await gaps.exec(GAPS);
   // Neon sends every value back as text and lets the driver convert it.
   const asText = Object.fromEntries(Object.keys(normal.parsers).map((type) => [type, (value: string) => value]));
@@ -37,7 +38,7 @@ async function main() {
       if (database === "/down") throw new Error("the database is down");
       const { query, params } = JSON.parse(body) as { query: string; params: unknown[] };
       const rowMode = request.headers["neon-array-mode"] === "true" ? "array" : "object";
-      const pg = database === "/gaps" ? gaps : normal;
+      const pg = database === "/gaps" ? gaps : database === "/samples" ? invented : normal;
       const { rows, fields, affectedRows } = await pg.query(query, params, { rowMode, parsers: asText });
       response.setHeader("Content-Type", "application/json");
       response.end(JSON.stringify({ command: "", rowCount: affectedRows ?? rows.length, rows, fields }));

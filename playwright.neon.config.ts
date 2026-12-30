@@ -8,8 +8,8 @@ process.env.E2E_NEON = "1";
 /** The same tests against the real database in .env.local. Run `npm run build` first. */
 export default defineConfig({
   ...base,
-  // These need a database that is broken on purpose.
-  testIgnore: "bad-data.spec.ts",
+  // These need a database that is broken on purpose, or full of invented houses.
+  testIgnore: ["bad-data.spec.ts", "samples.spec.ts"],
   globalTeardown: "./e2e/support/clean-neon.ts",
   webServer: {
     command: `npx next start --port ${APP_PORT}`,

@@ -95,32 +95,34 @@ test("filters survive a refresh and coming back from a house", async ({ page }) 
   await expect(shown).toBeVisible();
 });
 
-test("filters changed in quick succession are all kept", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "iphone", "It happens in every browser, but only the iPhone project shows it on every run.");
-  await open(page, "/");
-  await showFilters(page);
-  // Whether one gets lost depends on timing, so this tries many times with almost no gap.
-  const lost = await page.evaluate(async () => {
-    const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
-    const selects = [...document.querySelectorAll<HTMLSelectElement>("main select")];
-    const wanted = ["Atlanta, GA", "100000", "200000", "4", "Single Family"];
-    const change = (select: HTMLSelectElement, value: string) => {
-      select.value = value;
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    };
-    const problems: string[] = [];
-    for (let round = 0; round < 40; round++) {
-      for (const [i, select] of selects.entries()) {
-        change(select, wanted[i]);
-        await wait((round % 2) * 5);
+test("filters changed in quick succession are all kept", async ({ page }) => {
+  const crashes: string[] = [];
+  page.on("pageerror", (error) => crashes.push(error.message));
+  // Whether one gets lost depends on timing, so this tries different gaps. Safari allows 100 address changes
+  // in 10 seconds and each choice takes up to two, so it starts on a fresh page every few rounds.
+  for (const gaps of [[0, 5, 10, 20], [0, 2, 30, 45], [1, 5, 15, 25]]) {
+    await open(page, "/");
+    await showFilters(page);
+    const lost = await page.evaluate(async (gaps) => {
+      const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+      const wanted = ["Atlanta, GA", "100000", "200000", "4", "Single Family"];
+      const problems: string[] = [];
+      for (const gap of gaps) {
+        const selects = [...document.querySelectorAll<HTMLSelectElement>("main select")];
+        for (const [i, select] of selects.entries()) {
+          select.value = wanted[i];
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+          await wait(gap);
+        }
+        await wait(300);
+        const kept = selects.map((select) => (select.isConnected ? select.value : "gone"));
+        if (kept.join() !== wanted.join()) problems.push(`gap ${gap}ms kept only: ${kept.filter(Boolean).join(", ")}`);
+        [...document.querySelectorAll<HTMLButtonElement>("main button")].find((button) => button.textContent === "Clear filters")?.click();
+        await wait(100);
       }
-      await wait(150);
-      const kept = selects.map((select) => select.value);
-      if (kept.join() !== wanted.join()) problems.push(`gap ${(round % 2) * 5}ms kept only: ${kept.filter(Boolean).join(", ")}`);
-      [...document.querySelectorAll<HTMLButtonElement>("main button")].find((button) => button.textContent === "Clear filters")?.click();
-      await wait(100);
-    }
-    return problems;
-  });
-  expect(lost).toEqual([]);
+      return problems;
+    }, gaps);
+    expect(lost).toEqual([]);
+  }
+  expect(crashes).toEqual([]);
 });
