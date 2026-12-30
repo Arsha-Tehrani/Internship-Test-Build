@@ -1,5 +1,8 @@
-import { PageHeader } from "@/components/app/states";
+import type { Metadata } from "next";
+import { Shortlist } from "@/components/shortlist/shortlist";
+
+export const metadata: Metadata = { title: "Shortlist" };
 
 export default function Page() {
-  return <PageHeader title="Shortlist" />;
+  return <Shortlist />;
 }
