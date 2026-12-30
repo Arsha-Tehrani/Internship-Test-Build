@@ -68,13 +68,50 @@ Playwright imitates a phone and is not a real one, so finish with a pass by hand
 
 ## Analysis of the plan (all proposed)
 
-- **Flip and rental profit use different units.** Flip is one-time, rental is per year. Label both clearly and never add or rank them against each other. Rank by Flip first, with a switch to Rental.
+- **Flip and rental profit use different units.** Flip is one-time, rental is per year. Label both clearly and never add the raw numbers together. (An earlier idea, a switch between a Flip ranking and a Rental ranking, was rejected by Arsha. See "One ranking per house".)
 - **Profit, margin and ROI are different.** Profit is dollars. Margin is profit / sale price. ROI is profit / cash put in. The ranking changes depending on which we use.
 - **Nearby listings can't set local rates.** 30 invented listings across 7 cities, with no sale history, no sold prices and no before/after condition. Use sourced state or national defaults that Maya can change.
 - **Days listed is not time to sell.** It is how long this unrepaired house has sat so far. Use it as a "room to negotiate" hint, not as a holding-time input. A long wait can also mean a hidden problem.
 - **Don't bake in a discount.** Show the most Maya can pay and still hit her target profit, next to the asking price.
 - **Many homes for sale does not mean high rental vacancy.** Use the Census rental vacancy rate.
 - **Missing rental costs:** property tax, insurance, property management, and the mortgage if there is one.
+
+### One ranking per house
+
+**Decided (Arsha):**
+- One list that ranks each house as a deal. No separate flip and rental rankings.
+- The app does not tell Maya to flip or to rent. It shows both, and she chooses.
+- Each house shows: one-time flip profit, yearly rental profit, years to break even, and years of rent to equal the flip profit.
+
+**Proposed method: score each strategy against its own target.**
+
+1. Flip score = flip ROI / target flip ROI (placeholder target 20%).
+2. Rental score = yearly return on cost / target return (placeholder target 8%).
+3. House score = the stronger score + one quarter of the weaker one. Negative scores count as 0.
+
+A score of 1.0 means "meets Maya's target". The targets are hers to change. The quarter weight rewards a house that works both ways without punishing one that is excellent at only one. It is a judgment call, so show it in the app.
+
+| Method | Verdict |
+| --- | --- |
+| Larger dollar amount | Rejected. A one-time profit nearly always beats one year of rent, and big houses beat efficient ones. |
+| Add or average the dollars | Rejected. Mixes one-time money with yearly money. |
+| Average of the two rank positions | Weak. Only says best of this batch, so it always finds a "winner" even in a bad week. |
+| Convert both to today's dollars over 5 years | Sound in theory, but needs guesses about future value and is hard to explain in 30 seconds. |
+| **Score against a target** | **Suggested.** Same scale, explainable, and can say that nothing this week is good enough. |
+
+Results with the placeholder assumptions below, pending listings left out:
+
+| Rank | House | Flip profit | Flip ROI | Rent profit / year | Return on cost | Break even | Rent years to equal flip profit | Score |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | P023 | $80k | 51% | $14k | 9.2% | 10.9 yrs | 5.7 | 2.84 |
+| 2 | P021 | $108k | 48% | $29k | 13.4% | 7.5 yrs | 3.7 | 2.82 |
+| 3 | P004 | $64k | 37% | $20k | 11.5% | 8.7 yrs | 3.3 | 2.20 |
+
+- P023 and P021 are effectively tied and swap places easily. The same three houses stayed on top across 12 pairs of targets, 12 stress cases (repairs +20%, ARV down 5 or 10%, rent -10%) and weights from 0 to 1.
+- Of the 25 non-pending houses: 6 meet both targets, 3 only flip, 2 only rent, 14 neither.
+- P023 is one of the listings with a doubtful "New" status (87 days), so it needs a "verify" flag even at rank 1.
+
+**Two meanings of "years to equal the flip":** years of rent that add up to the flip profit (shown above, she still owns the house), or years until rent has repaid all the cash AND matched the flip profit (break even plus that number; P021 is 7.5 + 3.7 = 11.2). Neither counts the value of the house she still owns, so rentals look worse than they are.
 
 ### Test run on the 30 listings
 
@@ -115,7 +152,7 @@ Published property tax rates mostly describe owner-occupied homes. Investors usu
 
 ## Open questions
 
-1. **Ranking metric for flips:** profit in dollars, or ROI? (Suggested: ROI with a minimum profit, and dollars shown large on the card.)
+1. **House score:** agree to the target method above? What targets should be the default?
 2. **Financing:** does Maya pay cash by default, with a mortgage as an option? (Suggested: yes.)
 3. **Adjusted estimates:** do Maya's changes re-rank the list and stay saved? (Suggested: yes, with a visible "adjusted" label and a reset.)
 4. **Suspicious data:** hide it, lower its rank, or show it with a "verify this" flag? (Suggested: flag it.)
