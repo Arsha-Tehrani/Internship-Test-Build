@@ -18,7 +18,7 @@ A later review found a mistake that every test had missed. Deleting a $27,000 re
 
 ## How I verified the work
 
-An independent Python answer key checks calculations for 30 supplied and 300 synthetic listings. For 754 Mesquite Dr, a $360,000 resale less 7.5% selling costs leaves $333,000. Dividing $26,201.20 annual rental profit by those proceeds and adding 3% gives a 10.87% hold return. That falls within two percentage points of the 10% alternative.
+The initial testing and math checks were done by me. The following was an independent Python answer key that checks calculations for 30 supplied and 300 synthetic listings. For 754 Mesquite Dr, a $360,000 resale less 7.5% selling costs leaves $333,000. Dividing $26,201.20 annual rental profit by those proceeds and adding 3% gives a 10.87% hold return. That falls within two percentage points of the 10% alternative.
 
 The final local run passed 696 unit and integration tests plus 549 browser cases. Another 36 browser cases were skipped for platform-specific reasons. Tests include a vertical swipe across a slider, delayed saves followed by reset, and comparing applied changes after refresh.
 
@@ -28,4 +28,10 @@ The [idea history](IDEA_HISTORY.md) records the product direction, including mob
 
 ## Full history
 
-The linked prompts and [build notes](BUILD_NOTES.md) are partial records. Full interaction exports for the tools used must accompany the submission separately.
+The linked prompts and [build notes](BUILD_NOTES.md) are partial records. Full interaction exports for the tools used must accompany the submission separately:
+https://chatgpt.com/share/6b35c49b-56d0-83ea-b8c7-45350748ecc8
+https://chatgpt.com/share/6b35c4fb-bef0-83ea-8b06-85c96a1359f6
+https://chatgpt.com/share/6b35c50c-ca10-83ea-be27-658f30906f36
+https://claude.ai/share/a90e8171-4139-46e9-8678-f266da05118a
+https://claude.ai/share/75d35af9-8005-49d1-bca9-37890dc8f4ce
+Attached Zip File with the CLI chats
