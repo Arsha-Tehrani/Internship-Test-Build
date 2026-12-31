@@ -6,7 +6,7 @@ Deal Ranker helps a real estate investor choose three properties to investigate 
 
 **Track:** 1, Investor Marketplace
 
-**Video walkthrough:**
+**Video walkthrough:** https://youtu.be/o6JGDfai-T0
 
 ## The problem
 
@@ -84,7 +84,7 @@ Estimated hosting cost at sample scale is $0/month if eligible for the Vercel an
 
 ## AI usage
 
-The [AI log](docs/AI_LOG.md) summarizes the tools, prompts, mistakes and verification. The [build notes](docs/BUILD_NOTES.md) record earlier iterations. Full interaction histories remain separate submission materials.
+The [AI log](docs/AI_LOG.md) summarizes the tools, prompts, mistakes and verification. The [build notes](docs/BUILD_NOTES.md) record earlier iterations. Shared chats are linked in the AI log. The T3 Code history, covering Claude Code and Codex, is attached to the submission.
 
 ## Known limitations
 

@@ -2,7 +2,7 @@
 
 ## Tools I used
 
-T3 Code coordinated implementation and testing. Claude Code helped with the scoring spec, the answer key and drafts 1 and 2, as the Git history records. OpenAI Codex with GPT-6.3 Astra, at medium reasoning effort on two profiles, built most of draft 3. Claude Opus 5.6 then reviewed it and fixed what the review found. Agents worked on the calculations, geographic research, UI, persistence, documentation and tests. Web research checked published tax and insurance estimates. Playwright and browser screenshots helped check the rendered result.
+Claude chats covered brainstorming, the spec and the scoring model. ChatGPT chats are linked under Full history. T3 Code coordinated implementation and testing. Claude Code helped with the scoring spec, the answer key and drafts 1 and 2, as the Git history records. OpenAI Codex with GPT-6.3 Astra, at medium reasoning effort on two profiles, built most of draft 3. Claude Opus 5.6 then reviewed it and fixed what the review found. Agents worked on the calculations, geographic research, UI, persistence, documentation and tests. Web research checked published tax and insurance estimates. Playwright and browser screenshots helped check the rendered result.
 
 ## Three prompts that mattered
 
@@ -30,10 +30,8 @@ Essentially, research into better math formulas when I felt that what AI gave th
 
 ## Full history
 
-The linked prompts and [build notes](BUILD_NOTES.md) are partial records. Full interaction exports for the tools used must accompany the submission separately:
-https://chatgpt.com/share/6b35c49b-56d0-83ea-b8c7-45350748ecc8
-https://chatgpt.com/share/6b35c4fb-bef0-83ea-8b06-85c96a1359f6
-https://chatgpt.com/share/6b35c50c-ca10-83ea-be27-658f30906f36
-https://claude.ai/share/a90e8171-4139-46e9-8678-f266da05118a
-https://claude.ai/share/75d35af9-8005-49d1-bca9-37890dc8f4ce
-Attached Zip File with the CLI chats
+The linked prompts and [build notes](BUILD_NOTES.md) are partial records. Full histories:
+
+- ChatGPT: [chat 1](https://chatgpt.com/share/6b35c49b-56d0-83ea-b8c7-45350748ecc8), [chat 2](https://chatgpt.com/share/6b35c4fb-bef0-83ea-8b06-85c96a1359f6), [chat 3](https://chatgpt.com/share/6b35c50c-ca10-83ea-be27-658f30906f36)
+- Claude: [planning and spec](https://claude.ai/share/75d35af9-8005-49d1-bca9-37890dc8f4ce), [scoring model](https://claude.ai/share/a90e8171-4139-46e9-8678-f266da05118a)
+- T3 Code, covering Claude Code and Codex: a zip file attached to the submission
