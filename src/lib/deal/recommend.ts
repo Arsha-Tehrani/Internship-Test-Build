@@ -9,6 +9,9 @@ export function equityYield(profit: number | undefined, equity: number | null) {
   return finite(rate) ? rate : null;
 }
 
+/** "Flip preferred" reads as advice. The other answers already do. */
+export const preferenceText = (label: string) => (label === "Flip" || label === "Rental" ? `${label} preferred` : label);
+
 /** Compare annual uses of net sale proceeds only after checking the two minimums. */
 export function recommend(deal: RankedDeal) {
   const { flip, rental } = deal.result;

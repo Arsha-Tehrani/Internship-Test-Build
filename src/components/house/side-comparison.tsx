@@ -1,5 +1,5 @@
 import { Profit } from "@/components/app/profit";
-import { formatGap, formatMoney, formatPercent, recommend, SIDES, type Deal, type RankedDeal, type Side } from "@/lib/deal";
+import { formatGap, formatMoney, formatPercent, preferenceText, recommend, SIDES, type Deal, type RankedDeal, type Side } from "@/lib/deal";
 import { cn } from "@/lib/utils";
 import { targetText, whyNoScore } from "./explain";
 
@@ -37,10 +37,10 @@ export function SideComparison({ deal, className }: { deal: ComparisonDeal; clas
                 </p>
                 <dl className="mt-2 space-y-1.5 text-sm">
                   <Row label={flip ? "Project ROI" : "Annual cash-on-cash"} value={formatPercent(outcome.return)} />
-                  <Row label={flip ? "Holding period" : "Annual net profit"} value={flip
+                  <Row label={flip ? "Holding time" : "Annual net profit"} value={flip
                     ? inputs.holdingMonths + (inputs.holdingMonths === 1 ? " month" : " months")
                     : formatMoney(outcome.profit)} />
-                  <Row label="Cash required" value={formatMoney(outcome.cashIn)} />
+                  <Row label="Cash needed" value={formatMoney(outcome.cashIn)} />
                 </dl>
                 {outcome.return !== null && minimum !== null && (
                   <p className="mt-2 text-sm text-muted-foreground">
@@ -68,7 +68,7 @@ function Row({ label, value }: { label: string; value: string }) {
 export function CashSummary({ deal, maxCash }: { deal: RankedDeal; maxCash: number }) {
   return (
     <section aria-label="Results at a glance" className="border-t py-2 text-sm tabular-nums">
-      <p className="font-medium">Cash limit {formatMoney(maxCash)} · {recommend(deal).label}</p>
+      <p className="font-medium">Cash limit {formatMoney(maxCash)} · {preferenceText(recommend(deal).label)}</p>
       {SIDES.map((side) => {
         const outcome = deal.result[side];
         return (

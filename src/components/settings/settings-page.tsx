@@ -40,7 +40,8 @@ function Summary({ keys, text }: { keys: readonly SettingKey[]; text?: string })
   }
   const values = keys.map((key) => {
     const field = SETTING_FIELDS[key];
-    return inputText(field, resolveSetting(key, settings).value) + (field.unit === "months" ? " mo" : "");
+    const shown = inputText(field, resolveSetting(key, settings).value);
+    return (key === "tolerance" ? shown.replace("%", " pp") : shown) + (field.unit === "months" ? " mo" : "");
   });
   return text ?? values.join(" · ");
 }

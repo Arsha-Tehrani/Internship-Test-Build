@@ -33,7 +33,6 @@ export function useTypedValue({ field, value, onChange, onReset, onInvalidChange
     const next = parseInput(field, text);
     onInvalidChange?.("problem" in next);
     if ("value" in next) onChange(next.value);
-    else if (onInvalidChange) return;
     else if (before.current === null) onReset();
     else if (before.current !== value) onChange(before.current);
   };

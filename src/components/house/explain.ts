@@ -108,6 +108,8 @@ export function offerNote(deal: Deal, side: Side): string {
   const target = targetText(deal.resolved.inputs, side);
   if (offer.most === 0) return `No price reaches your ${target} minimum with these numbers.`;
   if (offer.asking === null) return `The highest price that still reaches your ${target} minimum.`;
+  const { price } = deal.resolved.inputs;
+  if (offer.reduction === 0 && price !== null && price > offer.most) return `Your assumed price of ${formatMoney(price)} is above this, so it misses your ${target} minimum.`;
   if (offer.reduction === 0) return `The asking price already reaches your ${target} minimum. This is where it stops, not a price to offer.`;
   return `The asking price has to come down this much to reach your ${target} minimum.`;
 }

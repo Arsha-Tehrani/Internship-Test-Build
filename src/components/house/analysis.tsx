@@ -2,7 +2,7 @@ import { Disclosure, DisclosureGroup } from "@/components/app/disclosure";
 import { SourceList } from "@/components/app/source-links";
 import { formatMoney, formatPercent, type HouseKey, type RankedDeal } from "@/lib/deal";
 import { geographyFor } from "@/lib/deal/geography";
-import { equityYield, recommend } from "@/lib/deal/recommend";
+import { equityYield, preferenceText, recommend } from "@/lib/deal/recommend";
 import { FlipBreakdown, MarketScores, RentalBreakdown, ScoreExplained } from "./breakdowns";
 import { OfferSection } from "./offer-section";
 import { StressSection } from "./stress-section";
@@ -10,7 +10,7 @@ import { StressSection } from "./stress-section";
 type Props = { deal: RankedDeal; onEdit?: (key: HouseKey) => void };
 
 function points(rate: number | null) {
-  return rate === null || !Number.isFinite(rate) ? "–" : `${Number((rate * 100).toFixed(3))} pp`;
+  return rate === null || !Number.isFinite(rate) ? "–" : `${Number((rate * 100).toFixed(2))} pp`.replace("-", "−");
 }
 
 function Strategy({ deal }: Props) {
@@ -18,7 +18,7 @@ function Strategy({ deal }: Props) {
   const { flip, rental } = deal.result;
   const { appreciation, tolerance } = deal.resolved.inputs;
   const rows = [
-    ["After-repair value", formatMoney(deal.resolved.inputs.resaleValue)],
+    ["Resale value (ARV)", formatMoney(deal.resolved.inputs.resaleValue)],
     ["Less selling costs", formatMoney(flip?.sellingCosts)],
     ["Net sale proceeds", formatMoney(rec.realizableEquity)],
     ["Annual rental profit", formatMoney(rental?.profit)],
@@ -28,10 +28,10 @@ function Strategy({ deal }: Props) {
     ["Alternative annual return", formatPercent(rec.alternativeReturn, 2)],
     ["Hold minus alternative", points(rec.difference)],
     ["Decision tolerance", points(tolerance)],
-    ["Recommendation", rec.label],
+    ["Recommendation", preferenceText(rec.label)],
   ];
   return (
-    <Disclosure title="Strategy recommendation" summary={rec.label}>
+    <Disclosure title="Strategy recommendation" summary={preferenceText(rec.label)}>
       <p className="mb-3 font-medium">{rec.reason}</p>
       <dl className="divide-y text-sm">
         {rows.map(([name, value]) => (

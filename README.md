@@ -43,7 +43,7 @@ The server loads the listings and visitor changes. The browser recalculates prev
 
 ## Running locally
 
-Use Node.js 22 or newer, npm and a Neon development database. In a shell with `cp` available, run
+Use Node.js 22.13 or later in the 22 line, or Node.js 24, with npm and a Neon development database. In a shell with `cp` available, run
 
 ```bash
 git clone https://github.com/Arsha-Tehrani/Internship-Test-Build
@@ -73,7 +73,7 @@ npm run test:e2e
 
 Vitest covers the calculation engine, input handling and persistence, including in-process Postgres tests. The supplied listings and synthetic samples provide repeatable cases. Playwright uses the production build with a local Neon stand-in, desktop Chromium and mobile browser profiles. Run one browser suite at a time.
 
-For authorized integration checks, `npm run test:e2e:neon` targets the development database. After deployment, `npm run test:e2e:live` targets the live URL and requires the matching `LIVE_DATABASE_URL` for cleanup. These suites write data for isolated test visitors. Keep credentials out of source control.
+For authorized integration checks, `npm run test:e2e:neon` targets the development database. Set `LIVE_DATABASE_URL` as well, so the suite can stop if both point to the live one. After deployment, `npm run test:e2e:live` targets the live URL and requires the matching `LIVE_DATABASE_URL` for cleanup. These suites write data for isolated test visitors. Keep credentials out of source control.
 
 ## Deployment
 

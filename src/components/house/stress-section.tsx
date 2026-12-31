@@ -44,11 +44,11 @@ function Table({ deal, side }: { deal: Deal; side: Side }) {
             return (
               <tr key={row.name} className="border-t align-top tabular-nums">
                 <th scope="row" className={cn("py-1.5 pr-1 text-left", index === 0 || index === test.rows.length - 1 ? "font-medium" : "font-normal")}>{row.name}</th>
-                <td className="py-1.5 pl-2 text-right font-medium">
+                <td className="py-1.5 pl-2 text-right font-medium whitespace-nowrap">
                   <Profit value={row.profit} />
                   {index > 0 && <span className="block text-xs font-normal text-muted-foreground">{formatMoney(row.difference)}</span>}
                 </td>
-                <td className="py-1.5 pl-2 text-right font-medium">
+                <td className="py-1.5 pl-2 text-right font-medium whitespace-nowrap">
                   <span className={cn(row.return < 0 && "text-destructive")}>{formatPercent(row.return, !row.qualified && formatPercent(row.return) === formatPercent(deal.resolved.inputs[side === "flip" ? "flipTarget" : "rentalTarget"]) ? 2 : 1)}</span>
                   <span className={cn("flex items-center justify-end gap-0.5 text-xs whitespace-nowrap", row.qualified ? "text-good" : "font-normal text-muted-foreground")}>
                     <Icon aria-hidden className="size-3" />

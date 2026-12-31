@@ -186,7 +186,7 @@ function LineRow({ line, onEdit, minus }: { line: Line; onEdit?: OnEdit; minus?:
           </span>
         </button>
       </th>
-      <td className="pl-3 text-right tabular-nums">{formatMoney(minus ? -line.amount : line.amount)}</td>
+      <td className="pl-3 text-right whitespace-nowrap tabular-nums">{formatMoney(minus ? -line.amount : line.amount)}</td>
     </tr>
   );
 }
@@ -198,7 +198,7 @@ function TotalRow({ label, note, amount }: { label: string; note: string; amount
         {label}
         <span className="block text-sm font-normal text-muted-foreground">{note}</span>
       </th>
-      <td className="pl-3 text-right font-medium tabular-nums">{amount}</td>
+      <td className="pl-3 text-right font-medium whitespace-nowrap tabular-nums">{amount}</td>
     </tr>
   );
 }
@@ -211,7 +211,7 @@ function ProfitRow({ label, note, profit }: { label: string; note: string; profi
         {label} {loss ? "loss" : "profit"}
         <span className="block text-sm font-normal text-muted-foreground">{note}</span>
       </th>
-      <td className="pl-3 text-right text-xl font-semibold">
+      <td className="pl-3 text-right text-xl font-semibold whitespace-nowrap">
         <Profit value={profit} />
       </td>
     </tr>

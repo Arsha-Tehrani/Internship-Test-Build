@@ -12,7 +12,7 @@ import { Message } from "@/components/app/states";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   FLIP_INPUTS, formatMoney, formatPercent, formatScore, HOUSE_FIELDS, HOUSE_ESTIMATE_KEYS,
-  recommend, RENTAL_INPUTS, type HouseKey, type RankedDeal, type Side,
+  preferenceText, recommend, RENTAL_INPUTS, type HouseKey, type RankedDeal, type Side,
 } from "@/lib/deal";
 import { cn } from "@/lib/utils";
 import { Analysis } from "./analysis";
@@ -79,7 +79,11 @@ function Property({ applied }: { applied: RankedDeal }) {
   function edit(key: HouseKey) {
     onTouch(key);
     previousDraft.current = draft;
-    onInvalid(key, false);
+    // Wrong text left in the Assumptions box goes away too, so it never sits next to a valid result.
+    if (invalid.includes(key)) {
+      onInvalid(key, false);
+      setRevision((n) => n + 1);
+    }
     setEditing(key);
   }
   function onInvalid(key: HouseKey, problem: boolean) {
@@ -125,7 +129,7 @@ function Property({ applied }: { applied: RankedDeal }) {
             {maxCash !== null && <span>Cash limit {formatMoney(maxCash)}</span>}
             {deal.overCash.length === 0 ? <LabelBadge label={result.label} /> :
               deal.side ? <LabelBadge label={deal.qualified ? deal.side : "neither"} /> :
-              <span>{recommend(deal).label}</span>}
+              <span>{preferenceText(recommend(deal).label)}</span>}
             {deal.resolved.adjusted && <AdjustedBadge />}
             <span className="text-muted-foreground">{dirty && "Preview · "}{rank === null ? "Not ranked" : "Rank #" + rank} · House score{" "}
               <span data-testid="house-score" className="font-medium text-foreground tabular-nums">{formatScore(deal.score)}</span>
@@ -251,7 +255,7 @@ function Overview({ deal, edit }: { deal: RankedDeal; edit(key: HouseKey): void 
         </section>
         <section className="rounded-xl border bg-card p-4 sm:p-5">
           <h2 className="text-sm font-medium text-muted-foreground">Recommended strategy</h2>
-          <p className="mt-0.5 text-xl font-semibold">{recommendation.label}</p>
+          <p className="mt-0.5 text-xl font-semibold">{preferenceText(recommendation.label)}</p>
           <p className="mt-1 max-w-prose text-sm">{recommendation.reason}</p>
           <SideComparison deal={deal} className="mt-4" />
           <p className="mt-4 text-xs text-muted-foreground">All cash, before income tax.</p>

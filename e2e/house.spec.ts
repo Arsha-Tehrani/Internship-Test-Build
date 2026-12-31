@@ -310,6 +310,43 @@ test("typing a rejected number does not save the part before it went wrong", asy
   await expect(box(page, "Assumed purchase price")).toHaveValue("$189,000");
 });
 
+test("clearing a box with Backspace keeps the value from before, also after the other editor opens and closes", async ({ page }) => {
+  await edit(page);
+  const repairs = box(page, "Repairs");
+  await repairs.click();
+  await repairs.press("End");
+  for (let i = 0; i < 8; i++) await repairs.press("Backspace");
+  await expect(repairs).toHaveValue("");
+  await expect(action(page, "Apply changes")).toBeDisabled();
+  await tab(page, "Overview");
+  const opener = page.getByRole("button", { name: "Edit Repairs" });
+  await expect(opener).toContainText("$27,000");
+  await opener.click();
+  await page.keyboard.press("Escape");
+  await expect(opener).toContainText("$27,000");
+  await expect(action(page, "Apply changes")).toBeHidden();
+  await tab(page, "Assumptions");
+  await expect(repairs).toHaveValue("$27,000");
+});
+
+test("amounts in the calculations never break in the middle of a number", async ({ page }) => {
+  await open(page, "/house/P021");
+  await tab(page, "Analysis");
+  await unfold(page);
+  const broken = await page.locator("main td").evaluateAll((cells) => cells.flatMap((cell) => {
+    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+    const found: string[] = [];
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      if (/\d/.test(node.textContent ?? "") && new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1) found.push(node.textContent ?? "");
+    }
+    return found;
+  }));
+  expect(broken).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});
+
 test('typing "30k" never becomes $30', async ({ page }) => {
   await edit(page);
   await typeInto(box(page, "Repairs"), "30k");

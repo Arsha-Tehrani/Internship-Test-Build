@@ -2,7 +2,7 @@
 
 ## Tools I used
 
-T3 Code coordinated implementation and testing. The earlier drafts include Claude-assisted work, recorded in the Git history. Draft 3 used OpenAI Codex with GPT-6.3 Astra at medium reasoning effort on two Codex profiles. Agents worked on the calculations, geographic research, UI, persistence, documentation and tests. Web research checked published tax and insurance estimates. Playwright and browser screenshots helped check the rendered result.
+T3 Code coordinated implementation and testing. Claude Code helped with the scoring spec, the answer key and drafts 1 and 2, as the Git history records. OpenAI Codex with GPT-6.3 Astra, at medium reasoning effort on two profiles, built most of draft 3. Claude Opus 5.6 then reviewed it and fixed what the review found. Agents worked on the calculations, geographic research, UI, persistence, documentation and tests. Web research checked published tax and insurance estimates. Playwright and browser screenshots helped check the rendered result.
 
 ## Three prompts that mattered
 
@@ -14,11 +14,13 @@ T3 Code coordinated implementation and testing. The earlier drafts include Claud
 
 The first implementation of the unsaved-change prompt relied on browser history events that arrived too late in Chromium. A test opened a property from a filtered preview, changed repairs, and pressed Back. The list appeared without giving the investor a choice. Intercepting traversal earlier fixed Chromium, but WebKit then failed to return to the list after Discard. The two paths now have separate handling. The same test covers desktop Chrome, Android Chromium and iPhone WebKit.
 
+A later review found a mistake that every test had missed. Deleting a $27,000 repair budget one key at a time left $2 behind, because each shorter number was briefly valid. Overview then showed a 69.8% flip return, and the $2 could be applied. An empty box now keeps the value from before typing, and a test repeats the same keystrokes.
+
 ## How I verified the work
 
 An independent Python answer key checks calculations for 30 supplied and 300 synthetic listings. For 754 Mesquite Dr, a $360,000 resale less 7.5% selling costs leaves $333,000. Dividing $26,201.20 annual rental profit by those proceeds and adding 3% gives a 10.87% hold return. That falls within two percentage points of the 10% alternative.
 
-The final local run passed 656 unit and integration tests plus 523 browser cases. Another 35 browser cases were skipped for platform-specific reasons. Tests include a vertical swipe across a slider, delayed saves followed by reset, and comparing applied changes after refresh.
+The final local run passed 656 unit and integration tests plus 529 browser cases. Another 35 browser cases were skipped for platform-specific reasons. Tests include a vertical swipe across a slider, delayed saves followed by reset, and comparing applied changes after refresh.
 
 ## What I did without AI
 
