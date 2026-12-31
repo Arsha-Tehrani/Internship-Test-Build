@@ -20,7 +20,7 @@ const editOne = (id: string, change: Partial<Listing>) => (l: Listing) => (l.id 
 describe("groupDeals", () => {
   it("puts every house in exactly one group", () => {
     const g = groupDeals(ranked(), ANY);
-    const all = ids([...g.picks, ...g.closest, ...g.qualified, ...g.below, ...g.unscored]);
+    const all = ids([...g.picks, ...g.closest, ...g.qualified, ...g.below, ...g.pending, ...g.unscored]);
     expect(all).toHaveLength(30);
     expect(new Set(all).size).toBe(30);
     expect(g.total).toBe(30);
@@ -28,13 +28,12 @@ describe("groupDeals", () => {
 
   it("pins the best three and leaves them out of the list", () => {
     const g = groupDeals(ranked(), ANY);
-    expect(ids(g.picks)).toEqual(["P021", "P023", "P004"]);
-    expect(ids(g.qualified)[0]).toBe("P029");
-    expect(g.skipsPending).toBeNull();
+    expect(ids(g.picks)).toEqual(["P023", "P021", "P004"]);
+    expect(ids(g.qualified)[0]).toBe("P011");
   });
 
   it("puts P026 below the line even though its house score is over 50", () => {
-    const g = groupDeals(ranked(), ANY);
+    const g = groupDeals(ranked({ settings: { k: 1 } }), ANY);
     expect(g.below[0].listing.id).toBe("P026");
     expect(g.below[0].result.houseScore).toBeGreaterThan(50);
     expect(ids(g.qualified)).not.toContain("P026");
@@ -52,19 +51,19 @@ describe("groupDeals", () => {
     }
   });
 
-  it("never pins a pending house, and says when that skips a rank", () => {
+  it("excludes pending houses from ranks even when their score is high", () => {
     const g = groupDeals(ranked({ edit: editOne("P023", { status: "Pending" }) }), ANY);
-    expect(ids(g.picks)).toEqual(["P021", "P004", "P029"]);
-    expect(g.picks.map((d) => d.rank)).toEqual([1, 3, 4]);
-    expect(g.skipsPending).toBe("picks");
-    expect(ids(g.qualified)[0]).toBe("P023");
+    expect(ids(g.picks)).not.toContain("P023");
+    expect(g.picks.map((d) => d.rank)).toEqual([1, 2, 3]);
+    expect(ids(g.pending)).toContain("P023");
+    expect(g.pending.every((d) => d.rank === null)).toBe(true);
   });
 
-  it("says so next to the houses where a rank is skipped, not above them", () => {
-    const g = groupDeals(ranked({}), { ...ANY, maxCash: 170_000 });
-    expect(g.picks.map((d) => d.rank)).toEqual([1, 2]);
-    expect(g.closest.map((d) => d.rank)).toEqual([5]);
-    expect(g.skipsPending).toBe("closest");
+  it("counts a pending house with missing data exactly once", () => {
+    const g = groupDeals(ranked({ edit: editOne("P023", { status: "Pending", listPrice: null }) }), ANY);
+    expect(ids(g.pending)).toContain("P023");
+    expect(ids(g.unscored)).not.toContain("P023");
+    expect(g.counts.available + g.pending.length).toBe(g.total);
   });
 
   it("puts a house with no data on either side last, unranked", () => {
@@ -91,13 +90,15 @@ describe("groupDeals", () => {
 
   it("does not count a pending house as one that qualifies", () => {
     const g = groupDeals(ranked(), { ...ANY, city: "Houston, TX", maxPrice: 100_000 });
-    expect(ids(g.qualified)).toEqual(["P022"]);
+    expect(ids(g.pending)).toEqual(["P022"]);
     expect(g.picks).toEqual([]);
-    expect(g.counts).toMatchObject({ qualified: 0, pendingQualified: 1 });
+    expect(g.counts).toMatchObject({ qualified: 0, available: 0 });
   });
 
   it("counts 12 available houses that qualify, and 5 pending", () => {
-    expect(groupDeals(ranked(), ANY).counts).toMatchObject({ qualified: 12, pendingQualified: 5 });
+    const g = groupDeals(ranked(), ANY);
+    expect(g.counts.qualified).toBe(12);
+    expect(g.pending.filter((d) => d.qualified)).toHaveLength(5);
   });
 });
 
@@ -127,6 +128,17 @@ describe("cash available", () => {
     const house = [...g.picks, ...g.closest, ...g.qualified, ...g.below].find((d) => d.listing.id === "P021")!;
     expect(house.overCash).toHaveLength(1);
     expect(house.side).not.toBe(house.overCash[0]);
+    const single = groupDeals(deals.filter((d) => d.listing.id === "P021"), { ...ANY, maxCash, strategy: house.side! });
+    expect([...single.picks, ...single.closest][0].overCash).toEqual(house.overCash);
+  });
+
+  it("includes the exact cash requirement and excludes a dollar less", () => {
+    const one = ranked().filter((d) => d.listing.id === "P021");
+    for (const strategy of ["flip", "rental"] as const) {
+      const maxCash = Math.round(one[0].result[strategy]!.cashIn);
+      expect(groupDeals(one, { ...ANY, strategy, maxCash }).total).toBe(1);
+      expect(groupDeals(one, { ...ANY, strategy, maxCash: maxCash - 1 }).total).toBe(0);
+    }
   });
 
   it("drops a house when neither option fits", () => {
@@ -149,7 +161,7 @@ describe("cash available", () => {
 describe("sorting", () => {
   it("sorts inside each group and never moves a house across the line", () => {
     const g = groupDeals(ranked(), { ...ANY, sort: "price" });
-    expect(ids(g.picks)).toEqual(["P021", "P023", "P004"]);
+    expect(ids(g.picks)).toEqual(["P023", "P021", "P004"]);
     for (const group of [g.qualified, g.below]) {
       const prices = group.map((d) => d.resolved.inputs.price!);
       expect(prices).toEqual([...prices].sort((a, b) => a - b));
@@ -180,8 +192,8 @@ describe("near misses", () => {
 describe("filters", () => {
   it("keeps overall ranks and pins the best three matches", () => {
     const g = groupDeals(ranked(), { ...ANY, propertyType: "Duplex" });
-    expect(ids(g.picks)).toEqual(["P029", "P024", "P017"]);
-    expect(g.picks.map((d) => d.rank)).toEqual([4, 6, 7]);
+    expect(ids(g.picks)).toEqual(["P029", "P017", "P024"]);
+    expect(g.picks.map((d) => d.rank)).toEqual([5, 6, 7]);
     expect(ids(g.below)).toEqual(["P026", "P014"]);
     expect(g.total).toBe(5);
   });
@@ -204,7 +216,7 @@ describe("filters", () => {
 
   it("handles no matches", () => {
     const g = groupDeals(ranked(), { ...ANY, minBeds: 9 });
-    expect(g).toMatchObject({ total: 0, picks: [], closest: [], qualified: [], below: [], unscored: [], skipsPending: null });
+    expect(g).toMatchObject({ total: 0, picks: [], closest: [], qualified: [], below: [], unscored: [], pending: [] });
   });
 
   it("takes its choices from the houses and keeps the chosen one", () => {

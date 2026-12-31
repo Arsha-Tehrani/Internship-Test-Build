@@ -112,7 +112,7 @@ def blank_sides(row, sides):
         row["breakEvenYears"] = None
     left = next((s for s in ("flip", "rental") if s not in sides), None)
     row["houseScore"] = row[f"{left}Score"] if left else None
-    row["meetsATarget"] = left is not None and row["houseScore"] >= 50
+    row["meetsATarget"] = left is not None and row["label"] in ("both", left)
     row["label"] = left if row["meetsATarget"] else "needs-data"
 
 
@@ -125,7 +125,7 @@ def main():
         sys.exit(f"Sample {number} already exists. Samples are kept as they are, so pick a new number.")
     houses = [dict(id=f"S{number}-{i:03d}", **h) for i, h in enumerate(make_houses(random.Random(int(number))), 1)]
     answers = answers_for(houses)
-    ranked = sorted((a for a in answers if a["houseScore"] is not None), key=lambda a: -a["houseScore"])
+    ranked = sorted((a for a in answers if a["houseScore"] is not None), key=lambda a: (-a["houseScore"], a["id"]))
     folder.mkdir(parents=True)
     write(folder / "houses.json", houses)
     write(folder / "expected.json", dict(ranking=[a["id"] for a in ranked], listings=answers))
@@ -136,4 +136,5 @@ def write(path, value):
     path.write_text(json.dumps(value, indent=1) + "\n", encoding="utf8", newline="\n")
 
 
-main()
+if __name__ == "__main__":
+    main()

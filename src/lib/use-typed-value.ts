@@ -6,11 +6,12 @@ import { inputText, parseInput } from "@/lib/field-text";
  * The text box behind every number: results follow each keystroke, and if the text turns out wrong,
  * the value from before typing comes back.
  */
-export function useTypedValue({ field, value, onChange, onReset }: {
+export function useTypedValue({ field, value, onChange, onReset, onInvalidChange }: {
   field: Field;
   value: number | null;
   onChange(value: number): void;
   onReset(): void;
+  onInvalidChange?(invalid: boolean): void;
 }) {
   // What is being typed. null means the box simply shows the saved value.
   const [draft, setDraft] = useState<string | null>(null);
@@ -22,6 +23,7 @@ export function useTypedValue({ field, value, onChange, onReset }: {
   const problem = typed && "problem" in typed ? typed.problem : null;
 
   const stopTyping = () => {
+    onInvalidChange?.(false);
     setDraft(null);
     before.current = undefined;
   };
@@ -29,7 +31,9 @@ export function useTypedValue({ field, value, onChange, onReset }: {
     if (before.current === undefined) before.current = value;
     setDraft(text);
     const next = parseInput(field, text);
+    onInvalidChange?.("problem" in next);
     if ("value" in next) onChange(next.value);
+    else if (onInvalidChange) return;
     else if (before.current === null) onReset();
     else if (before.current !== value) onChange(before.current);
   };
@@ -39,7 +43,7 @@ export function useTypedValue({ field, value, onChange, onReset }: {
     const box = input.current;
     if (!box || box.value === inputText(field, value)) return;
     type(box.value);
-    if (document.activeElement !== box) stopTyping();
+    if (document.activeElement !== box && !onInvalidChange) stopTyping();
   });
   useEffect(() => pickUpEarlyTyping(), []);
 
@@ -54,9 +58,12 @@ export function useTypedValue({ field, value, onChange, onReset }: {
       value: draft ?? inputText(field, value),
       onFocus: (event: React.FocusEvent<HTMLInputElement>) => event.target.select(),
       onChange: (event: React.ChangeEvent<HTMLInputElement>) => type(event.target.value),
-      onBlur: stopTyping,
+      onBlur: () => { if (!problem || !onInvalidChange) stopTyping(); },
       onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
-        if (event.key === "Enter") event.currentTarget.blur();
+        if (event.key === "Enter") {
+          event.preventDefault();
+          event.currentTarget.blur();
+        }
       },
     },
   };

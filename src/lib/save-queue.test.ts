@@ -78,6 +78,44 @@ describe("SaveQueue", () => {
     expect(statuses.at(-1)).toBe("saved");
   });
 
+  it.each(["before", "after"])("ignores an old failure %s the flushed reset succeeds", async (order) => {
+    const { queue, log, statuses } = setup();
+    const edit = manual(log, "edit"), reset = manual(log, "reset");
+    queue.add("house:a", edit.job);
+    queue.flush();
+    queue.add("house:a", reset.job);
+    queue.flush();
+    expect(log).toEqual(["edit", "reset"]);
+    if (order === "before") edit.fail();
+    else reset.finish();
+    await vi.advanceTimersByTimeAsync(0);
+    if (order === "before") reset.finish();
+    else edit.fail();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(statuses.at(-1)).toBe("saved");
+    queue.retry();
+    queue.flush();
+    expect(log).toEqual(["edit", "reset"]);
+  });
+
+  it("retries only the newest failed flush", async () => {
+    const { queue, log, statuses } = setup();
+    const edit = manual(log, "edit"), reset = manual(log, "reset");
+    queue.add("house:a", edit.job);
+    queue.flush();
+    queue.add("house:a", reset.job);
+    queue.flush();
+    edit.fail();
+    reset.fail();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(statuses.at(-1)).toBe("error");
+    queue.retry();
+    expect(log).toEqual(["edit", "reset", "reset"]);
+    reset.finish();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(statuses.at(-1)).toBe("saved");
+  });
+
   it("keeps showing an error while another key saves fine", async () => {
     const { queue, log, statuses } = setup();
     const bad = manual(log, "bad");

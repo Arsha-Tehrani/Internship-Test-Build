@@ -43,7 +43,10 @@ function judge(deal: Deal, { strategy, maxCash }: View): Omit<RankedDeal, "rank"
     side: best?.side ?? null,
     stronger: backup !== undefined && best.score > backup.score,
     qualified: usable.some((option) => option.qualified),
-    overCash: known.filter((option) => !option.fits).map((option) => option.side),
+    overCash: SIDES.filter((side) => {
+      const option = result[side];
+      return option !== null && !fitsCash(option.cashIn, maxCash);
+    }),
   };
 }
 
@@ -53,12 +56,13 @@ function judge(deal: Deal, { strategy, maxCash }: View): Omit<RankedDeal, "rank"
  * she can pay for is left out, and so is one where the cash needed is not known.
  */
 export function rankDeals(deals: readonly Deal[], view: View = FULL_VIEW): RankedDeal[] {
+  let availableRank = 0;
   return deals
     .map((deal) => judge(deal, view))
     .filter((deal) => view.maxCash === null || deal.side !== null)
     .sort((a, b) =>
       Number(b.qualified) - Number(a.qualified) || (b.score ?? -1) - (a.score ?? -1) || a.listing.id.localeCompare(b.listing.id))
-    .map((deal, index) => ({ ...deal, rank: deal.score === null ? null : index + 1 }));
+    .map((deal) => ({ ...deal, rank: deal.score === null || !isAvailable(deal) ? null : ++availableRank }));
 }
 
 /** Pending houses stay in the list but can't be a top pick. */

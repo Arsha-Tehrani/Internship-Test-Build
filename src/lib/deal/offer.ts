@@ -20,7 +20,9 @@ export interface Offer {
 export function maxOffer(deal: Deal, side: Side): Offer | null {
   const result = deal.result[side];
   if (!result || !Number.isFinite(result.maxOffer)) return null;
-  const most = Math.max(0, Math.floor(result.maxOffer));
+  // Division can put an exact dollar just below its integer (110000 / 1.1).
+  const tolerance = 4 * Number.EPSILON * result.maxOffer;
+  const most = Math.max(0, Math.floor(result.maxOffer + tolerance));
   const listed = deal.listing.listPrice;
   const asking = listed !== null && Number.isFinite(listed) && listed > 0 ? listed : null;
   const reduction = asking === null || most === 0 ? null : Math.max(0, asking - most);

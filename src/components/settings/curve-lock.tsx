@@ -47,6 +47,7 @@ export function CurveLock({ locked, onChange }: { locked: boolean; onChange(lock
         </Switch.Root>
       </div>
 
+      <p className="px-3 pt-2 text-sm text-muted-foreground">These exponents stay fixed when you change a minimum.</p>
       <div className="divide-y px-3">
         {CURVE_KEYS.map((key) => (locked ? <LockedValue key={key} name={key} /> : <SettingRow key={key} name={key} />))}
       </div>
@@ -80,18 +81,18 @@ function LockedValue({ name }: { name: (typeof CURVE_KEYS)[number] }) {
   const field = SETTING_FIELDS[name];
   const { value, source } = resolveSetting(name, settings);
   return (
-    <dl className="grid grid-cols-[1fr_auto] gap-x-3 py-2.5">
+    <dl className="grid sm:grid-cols-[1fr_auto] gap-x-3 py-2.5">
       <dt className="font-medium">{field.label}</dt>
       <dd className="font-medium tabular-nums">
         <span className="sr-only">Locked at </span>
         {inputText(field, value)}
       </dd>
       {source === "settings" ? (
-        <dd className="col-span-2 flex items-center gap-1 text-sm text-changed">
+        <dd className="sm:col-span-2 flex items-center gap-1 text-sm text-changed">
           <Pencil aria-hidden className="size-3.5" /> Changed. Default: {inputText(field, field.value)}
         </dd>
       ) : (
-        <dd className="col-span-2 max-w-prose text-sm text-muted-foreground">{field.note} Our assumption.</dd>
+        <dd className="sm:col-span-2 max-w-prose text-sm text-muted-foreground">{field.note} Our assumption.</dd>
       )}
     </dl>
   );

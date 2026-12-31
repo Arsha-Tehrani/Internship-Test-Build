@@ -6,10 +6,10 @@ import { formatPercent, formatScore, MEETS_TARGET, scoreReturn, SIDES, type Side
 
 const COLOR: Record<Side, string> = { flip: "var(--chart-flip)", rental: "var(--chart-rental)" };
 
-/** The real scoring function, with the return given as a multiple of the minimum. Shown up to 99, like everywhere else. */
-const scoreAt = (p: number, ratio: number) => Math.min(99, scoreReturn(ratio, 1, p));
+/** The real scoring function, with the return given as a multiple of the minimum. Plot the full curve before display rounding. */
+const scoreAt = (p: number, ratio: number) => scoreReturn(ratio, 1, p);
 
-const MOST = 2.5;
+const MOST = 4;
 const W = 340, H = 206, LEFT = 28, RIGHT = 50, TOP = 10, BOTTOM = 38;
 const x = (ratio: number) => LEFT + (ratio / MOST) * (W - LEFT - RIGHT);
 const y = (score: number) => TOP + (1 - score / 100) * (H - TOP - BOTTOM);
@@ -34,19 +34,19 @@ export function ScoreCurves({ minimums, curves }: { minimums: Record<Side, numbe
   const steeper = curves.rental > curves.flip ? "The rental curve is steeper." : curves.flip > curves.rental ? "The flip curve is steeper." : "Both curves are the same.";
   return (
     <figure className="max-w-md">
-      <figcaption className="text-sm text-muted-foreground">How a return turns into a score, compared with your minimum</figcaption>
+      <figcaption className="text-sm text-muted-foreground">Base scores relative to your minimum</figcaption>
       <svg
         viewBox={`0 0 ${W} ${H}`}
         className="mt-1 w-full touch-pan-y text-[12px]"
         role="img"
-        aria-label={`Line chart. Both curves cross a score of 50 where the return equals your minimum. ${steeper}`}
+        aria-label={`Line chart. Both base curves cross a score of 50 where the return equals your minimum. ${steeper}`}
         onPointerMove={(event) => {
           const box = event.currentTarget.getBoundingClientRect();
           const at = (((event.clientX - box.left) / box.width) * W - LEFT) / (W - LEFT - RIGHT);
           setRatio(Math.round(Math.min(1, Math.max(0, at)) * MOST * 20) / 20);
         }}
       >
-        {[0, 25, 75, 99].map((score) => (
+        {[0, 25, 75, 100].map((score) => (
           <g key={score}>
             <line x1={LEFT} x2={W - RIGHT} y1={y(score)} y2={y(score)} stroke="var(--border)" />
             <text x={LEFT - 5} y={y(score) + 4} textAnchor="end" fill="var(--muted-foreground)">{score}</text>
@@ -55,9 +55,9 @@ export function ScoreCurves({ minimums, curves }: { minimums: Record<Side, numbe
         <text x={LEFT - 5} y={y(MEETS_TARGET) + 4} textAnchor="end" fill="var(--foreground)" fontWeight={600}>50</text>
         <line x1={LEFT} x2={W - RIGHT} y1={y(MEETS_TARGET)} y2={y(MEETS_TARGET)} stroke="var(--muted-foreground)" strokeWidth={1.5} strokeDasharray="6 4" />
         <line x1={x(1)} x2={x(1)} y1={TOP} y2={H - BOTTOM} stroke="var(--muted-foreground)" strokeWidth={1.5} strokeDasharray="6 4" />
-        {[0, 1, 2].map((r) => (
+        {[0, 1, 2, 3, 4].map((r) => (
           <text key={r} x={x(r)} y={H - BOTTOM + 15} textAnchor="middle" fill={r === 1 ? "var(--foreground)" : "var(--muted-foreground)"} fontWeight={r === 1 ? 600 : 400}>
-            {r === 1 ? "Your minimum" : times(r)}
+            {times(r)}
           </text>
         ))}
         <text x={(LEFT + W - RIGHT) / 2} y={H - 4} textAnchor="middle" fill="var(--muted-foreground)">Return, as a multiple of your minimum</text>
@@ -103,6 +103,7 @@ export function ScoreCurves({ minimums, curves }: { minimums: Record<Side, numbe
           Show as a table
         </summary>
         <table className="w-full max-w-sm text-sm tabular-nums">
+          <caption className="text-left font-medium">Base scores</caption>
           <thead>
             <tr className="text-right text-muted-foreground">
               <th scope="col" className="py-1 text-left font-normal">Return</th>
@@ -110,7 +111,7 @@ export function ScoreCurves({ minimums, curves }: { minimums: Record<Side, numbe
             </tr>
           </thead>
           <tbody>
-            {[0.5, 0.75, 1, 1.25, 1.5, 2].map((r) => (
+            {[0.5, 0.75, 1, 1.25, 1.5, 2, 3, 3.5, 4].map((r) => (
               <tr key={r} className="border-t text-right">
                 <th scope="row" className="py-1 text-left font-normal">{r === 1 ? "Your minimum" : `${times(r)} your minimum`}</th>
                 {SIDES.map((side) => <td key={side} className="py-1 font-medium">{formatScore(scoreAt(curves[side], r))}</td>)}

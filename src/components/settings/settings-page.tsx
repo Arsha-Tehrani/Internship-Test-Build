@@ -11,15 +11,15 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { resolveSetting, SETTING_FIELDS, SIDES, STATE_NAMES, STATES, type SettingKey, type SettingsChanges, type Side } from "@/lib/deal";
 import { inputText } from "@/lib/field-text";
-import { COST_GROUPS, countChanged, CURVE_KEYS, SCORING_KEYS, SHOWN_KEYS, STATE_KEYS, stateKeys, TARGET_KEYS, TYPICAL_KEYS, WARNING_KEYS } from "./groups";
+import { COST_GROUPS, countChanged, CURVE_KEYS, RECOMMENDATION_KEYS, SCORING_KEYS, SHOWN_KEYS, STATE_KEYS, stateKeys, TARGET_KEYS, TYPICAL_KEYS, WARNING_KEYS } from "./groups";
 import { CurveLock } from "./curve-lock";
 import { ScoreCurves } from "./score-curves";
 import { SettingRow, SettingRows } from "./setting-row";
 
-function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+function Section({ id, title, compact, children }: { id: string; title: string; compact?: boolean; children: React.ReactNode }) {
   return (
     <section aria-labelledby={id}>
-      <h2 id={id} className="mb-1.5 text-sm font-semibold text-muted-foreground">
+      <h2 id={id} className={compact ? "sr-only" : "mb-1.5 text-sm font-semibold text-muted-foreground"}>
         {title}
       </h2>
       {children}
@@ -65,8 +65,9 @@ function StateFields() {
   return (
     <>
       <p className="mb-2 max-w-prose text-sm text-muted-foreground">
-        Averages for people who live in their own home, so yours may be higher. Investors usually miss the homeowner tax breaks, and an empty house
-        under repair often costs more to insure. Rates also vary by city.
+        Changes apply to every property in the selected state unless you set a value on that property.
+        We apply 2024 effective tax rates to the purchase price and use 2026 homeowners premiums.
+        Local assessments, exemptions, landlord policies and renovation coverage can change actual costs.
       </p>
       <Tabs defaultValue={STATES[0]}>
         <TabsList aria-label="State" className="w-full sm:w-fit">
@@ -128,7 +129,7 @@ function RestoreDefaults() {
   return (
     <>
       <p className="max-w-prose text-sm text-muted-foreground">
-        Puts every value on this page back to our default. Changes you made on a single house stay.
+        Restore the original settings for every property. Individual property changes and your shortlist stay intact.
       </p>
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
         <Button
@@ -178,12 +179,13 @@ export function SettingsPage() {
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader title="Settings">
-        <p className="text-sm">For every house. A change you make on one house beats the value here.</p>
+        <p className="text-sm">Property edits override these settings.</p>
       </PageHeader>
 
-      <div className="space-y-5">
-        <Section id="criteria" title="Investment criteria">
+      <div className="space-y-2 sm:space-y-3 max-sm:[&_summary]:min-h-11 max-sm:[&_summary]:py-1">
+        <Section id="criteria" title="Investment minimums">
           <div className="rounded-xl border bg-card px-4">
+            <p className="pt-3 text-sm text-muted-foreground">Minimums affect qualification and ranking.</p>
             <SettingRows keys={TARGET_KEYS} />
             <p role="status" className="border-t py-2 text-sm text-muted-foreground">
               <span className="font-medium text-foreground">
@@ -201,38 +203,70 @@ export function SettingsPage() {
                 <SettingRows keys={keys} />
               </Disclosure>
             ))}
+          </DisclosureGroup>
+        </Section>
+
+        <Section compact id="geography" title="Property costs by state">
+          <DisclosureGroup>
             <Disclosure title="Taxes and insurance" summary={<Summary keys={STATE_KEYS} text="By state" />}>
               <StateFields />
             </Disclosure>
           </DisclosureGroup>
         </Section>
 
-        <Section id="advanced" title="Advanced">
+        <Section compact id="strategy" title="Strategy recommendation">
+          <DisclosureGroup>
+            <Disclosure id="recommendation" title="Strategy recommendation" summary={<Summary keys={RECOMMENDATION_KEYS} />}>
+              <p className="mb-1 max-w-prose text-sm text-muted-foreground">
+                These editable assumptions affect only the strategy recommendation. Returns, qualification, scores and ranking stay the same.
+                Enter negative appreciation to model a decline. When both strategies qualify, a gap within the tolerance means both strategies are competitive.
+              </p>
+              <SettingRows keys={RECOMMENDATION_KEYS} />
+            </Disclosure>
+          </DisclosureGroup>
+        </Section>
+
+        <Section id="advanced" title="Advanced scoring and warnings">
           <DisclosureGroup>
             <Disclosure id="warnings" title="Warning levels" summary={<Summary keys={WARNING_KEYS} />}>
               <WarningFields />
             </Disclosure>
             <Disclosure title="Market benchmarks" summary={<Summary keys={TYPICAL_KEYS} />}>
               <p className="mb-1 max-w-prose text-sm text-muted-foreground">
-                What investors usually make. Used only for the market score on each house&apos;s page. They never change the ranking.
+                These reference returns are for market comparisons only. They have no effect on qualification or ranking.
               </p>
               <SettingRows keys={TYPICAL_KEYS} />
             </Disclosure>
-            <Disclosure id="scoring" title="Scoring model" summary={<Summary keys={[...CURVE_KEYS, ...SCORING_KEYS]} text={`${curves.flip} · ${curves.rental} ${locked ? "locked" : "unlocked"}`} />}>
+            <Disclosure id="scoring" title="Scoring model" summary={<Summary keys={[...CURVE_KEYS, ...SCORING_KEYS]} text={`${curves.flip.toFixed(3)} · ${curves.rental.toFixed(3)} ${locked ? "locked" : "unlocked"}`} />}>
               <p className="mb-2 max-w-prose text-sm text-muted-foreground">
-                Scores only decide the order of the list. They never change a profit, a return or what qualifies.
+                Ranking gives each strategy’s normal score 80% weight and its combined downside score 20%.
+                These weights express a preference for resilience. They do not predict how often a downturn will happen.
+                Scores leave profits, returns and qualification unchanged.
+              </p>
+              <p className="mb-2 max-w-prose text-sm text-muted-foreground">
+                Each strategy earns 50 base points at its minimum. With the default settings, a 35% flip ROI and a 12% annual rental return each earn 90 base points.
               </p>
               <ScoreCurves minimums={{ flip: value("flipTarget"), rental: value("rentalTarget") }} curves={curves} />
               <CurveLock locked={locked} onChange={setLocked} />
               <SettingRows keys={SCORING_KEYS} />
             </Disclosure>
+          </DisclosureGroup>
+        </Section>
+
+        <Section compact id="methods" title="Reference">
+          <DisclosureGroup>
             <Disclosure title="Data sources and methods" summary="Every source">
               <ReturnNote className="mb-1 max-w-prose text-sm text-muted-foreground" />
               <p className="mb-2 max-w-prose text-sm text-muted-foreground">
-                Mostly averages we looked up. &quot;Our assumption&quot; means there is no source. Profit is before income tax and before any loan.
+                We label modeling choices without a published source as &quot;Our assumption&quot;. The links below document the original defaults.
               </p>
               <SourceList keys={SHOWN_KEYS} />
             </Disclosure>
+          </DisclosureGroup>
+        </Section>
+
+        <Section compact id="reset" title="Reset settings">
+          <DisclosureGroup>
             <Disclosure title="Restore defaults" summary={countChanged(settings) > 0 ? `${countChanged(settings)} changed` : "Nothing changed"}>
               <RestoreDefaults />
             </Disclosure>

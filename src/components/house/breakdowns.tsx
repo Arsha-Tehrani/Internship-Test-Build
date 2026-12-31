@@ -1,21 +1,20 @@
 "use client";
 
-import { Pencil } from "lucide-react";
 import Link from "next/link";
+import { Pencil } from "lucide-react";
 import { Profit } from "@/components/app/profit";
-import { TargetBar } from "@/components/app/score";
 import { SIDE_TEXT } from "@/components/app/side-text";
-import { formatMoney, formatPercent, formatScore, P_FLIP, P_RENTAL, SIDES, type Deal, type HouseKey } from "@/lib/deal";
+import { formatMoney, formatPercent, formatScore, SIDES, type RankedDeal, type Deal, type HouseKey } from "@/lib/deal";
 import { breakEven, flipLines, marketScoreNote, rentalLines, targetText, whyNoScore, yearsToEqualFlip, type Line, type Side } from "./explain";
 
 type OnEdit = (key: HouseKey) => void;
 
-export function FlipBreakdown({ deal, onEdit }: { deal: Deal; onEdit: OnEdit }) {
+export function FlipBreakdown({ deal, onEdit }: { deal: Deal; onEdit?: OnEdit }) {
   const { flip } = deal.result;
   const lines = flipLines(deal);
   if (!flip || !lines) return <NeedsData deal={deal} side="flip" />;
   return (
-    <Columns>
+    <Columns editable={!!onEdit}>
       <table className="w-full text-base">
         <caption className="sr-only">Flip: from resale value to profit</caption>
         <tbody>
@@ -40,12 +39,12 @@ export function FlipBreakdown({ deal, onEdit }: { deal: Deal; onEdit: OnEdit }) 
   );
 }
 
-export function RentalBreakdown({ deal, onEdit }: { deal: Deal; onEdit: OnEdit }) {
+export function RentalBreakdown({ deal, onEdit }: { deal: Deal; onEdit?: OnEdit }) {
   const { rental } = deal.result;
   const lines = rentalLines(deal);
   if (!rental || !lines) return <NeedsData deal={deal} side="rental" />;
   return (
-    <Columns>
+    <Columns editable={!!onEdit}>
       <div>
         <table className="w-full text-base">
           <caption className="sr-only">Rental: from yearly rent to yearly profit</caption>
@@ -95,44 +94,59 @@ export function MarketScores({ deal }: { deal: Deal }) {
   );
 }
 
-/** How the house score comes about. Kept away from the top of the page: the money decides, the score only sorts. */
-export function ScoreExplained({ deal }: { deal: Deal }) {
-  const { houseScore } = deal.result;
-  const { k, flipCurve, rentalCurve } = deal.resolved.inputs;
-  const ownCurves = flipCurve !== P_FLIP || rentalCurve !== P_RENTAL;
+const scoreText = (n: number | null) => n == null || !Number.isFinite(n) ? "–" : n.toFixed(2);
+
+export function ScoreExplained({ deal }: { deal: RankedDeal }) {
+  const { inputs } = deal.resolved;
   return (
-    <>
-      <dl className="grid gap-x-12 md:grid-cols-3">
+    <div className="space-y-3 text-sm">
+      <p>
+        {deal.rank == null ? "Unranked" : `Rank #${deal.rank}`} · {deal.qualified ? "Qualifies" : "Does not qualify"} in this view.
+        Qualifying properties come first, then higher scores. Your cash limit excludes unaffordable options.
+      </p>
+      <dl className="grid gap-x-10 md:grid-cols-2">
         {SIDES.map((side) => {
           const result = deal.result[side];
           const { name } = SIDE_TEXT[side];
-          if (!result || result.score === null) return <Measure key={side} label={`${name} score`} value="Needs data" note={whyNoScore(deal, side)} />;
+          if (!result || result.score === null) return <Measure key={side} label={name} value="Needs data" note={whyNoScore(deal, side)} />;
+          const status = deal.overCash.includes(side) ? "Over cash limit" : result.qualified ? "Meets minimum" : "Below minimum";
           return (
-            <Measure key={side} label={`${name} score`} value={formatScore(result.score)}
-              note={`${formatPercent(result.return)} against your ${targetText(deal.resolved.inputs, side)} minimum. The mark in the middle is 50, your minimum.`}>
-              <TargetBar name={name} score={result.score} qualified={result.qualified} className="mt-2 mb-2" />
+            <Measure key={side} label={`${name} adjusted`} value={scoreText(result.score)}
+              note={`${status} · ${targetText(inputs, side)} required · exponent ${side === "flip" ? inputs.flipCurve : inputs.rentalCurve}`}>
+              <div className="my-2 space-y-1 tabular-nums">
+                <p>Normal · {formatPercent(result.return, 2)} → {scoreText(result.baseScore)} points</p>
+                <p>Downside · {formatPercent(result.stressReturn, 2)} → {scoreText(result.stressScore)} points</p>
+                <p className="font-medium">80% × {scoreText(result.baseScore)} + 20% × {scoreText(result.stressScore)} ≈ {scoreText(result.score)}</p>
+              </div>
             </Measure>
           );
         })}
-        <Measure label="House score" value={houseScore === null ? "Needs data" : formatScore(houseScore)}
-          note={`The better of the two, plus some credit for the other one as a backup plan (set to ${k}). A weak backup never lowers it.`} />
       </dl>
-      <p className="mt-2 max-w-prose text-sm text-muted-foreground">
-        Scores go up to 99 and only decide the order. Whether a house qualifies depends on its return alone, so two near misses can add up to more
-        than 50 without qualifying.{ownCurves && " These scores use the curves you changed in Settings."}
+      <div className="rounded-lg bg-muted p-3">
+        <p className="font-medium">Ranking score in this view · {scoreText(deal.score)}</p>
+        <p>Single strategies use their adjusted score. Both uses the higher eligible score plus
+          {" "}{inputs.k ?? "–"} × (100 − higher score) × lower score ÷ 100. A sole eligible strategy gets no bonus.</p>
+        {!deal.overCash.length && <p>Combined house score · {scoreText(deal.result.houseScore)}</p>}
+      </div>
+      <p>Only the unrounded normal return determines whether a strategy meets its minimum.
+        The downside weight rewards resilience. The 20% weight does not estimate how likely the downside is.
+        A qualifying score can fall below 50, and a backup bonus can lift two near misses above 50.</p>
+      <p className="text-muted-foreground">
+        Each positive return scores 100 × (1 − 0.5 ^ ((return ÷ minimum) ^ exponent)). Zero and negative returns score zero.
+        The recommendation compares annual uses of sale proceeds, so it can favor the lower-scoring strategy.
       </p>
-      <Link href="/settings#scoring" className="inline-flex min-h-11 items-center rounded font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring">
+      <Link className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4" href="/settings#scoring">
         See the score curves in Settings
       </Link>
-    </>
+    </div>
   );
 }
 
 /** The sum on the left, what it adds up to on the right. One after the other on a phone. */
-function Columns({ children }: { children: React.ReactNode }) {
+function Columns({ children, editable }: { editable: boolean; children: React.ReactNode }) {
   return (
     <>
-      <p className="mb-1 text-sm text-muted-foreground">Tap any line to change what is behind it.</p>
+      {editable && <p className="mb-1 text-sm text-muted-foreground">Select a line to edit its assumption.</p>}
       <div className="grid items-start gap-y-2 lg:grid-cols-2 lg:gap-x-12">{children}</div>
     </>
   );
@@ -141,19 +155,20 @@ function Columns({ children }: { children: React.ReactNode }) {
 function NeedsData({ deal, side }: { deal: Deal; side: Side }) {
   return (
     <p className="rounded-lg bg-muted p-3">
-      We can&apos;t work out the {side}. {whyNoScore(deal, side)} Add it under Your estimates and it will be worked out right away.
+      We can&apos;t work out the {side}. {whyNoScore(deal, side)} Check the Assumptions tab.
     </p>
   );
 }
 
 /** The whole left side is a button, so there is a big target that leads to the slider behind the number. */
-function LineRow({ line, onEdit, minus }: { line: Line; onEdit: OnEdit; minus?: boolean }) {
+function LineRow({ line, onEdit, minus }: { line: Line; onEdit?: OnEdit; minus?: boolean }) {
   return (
     <tr className="border-b">
       <th scope="row" className="py-0.5 text-left font-normal">
         <button
           type="button"
-          onClick={() => onEdit(line.edit)}
+          disabled={!onEdit}
+          onClick={() => onEdit?.(line.edit)}
           className="-mx-2 flex min-h-12 w-[calc(100%+0.5rem)] items-center rounded-lg px-2 py-1 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring"
         >
           <span>
@@ -167,7 +182,7 @@ function LineRow({ line, onEdit, minus }: { line: Line; onEdit: OnEdit; minus?: 
                 </span>
               )}
             </span>
-            <span className="sr-only">, change</span>
+            {onEdit && <span className="sr-only">, change</span>}
           </span>
         </button>
       </th>

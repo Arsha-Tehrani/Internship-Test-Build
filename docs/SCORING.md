@@ -1,76 +1,74 @@
-# Scoring Model (final)
+# How Deal Ranker evaluates an investment
 
-The spec to build from. How we got here is in [BRAINSTORM.md](BRAINSTORM.md). Decided by Arsha on Dec 30, 2026.
+The [financial calculations](SPEC.md#math) give a project ROI for a flip and an annual cash-on-cash return for a rental. Keep those time periods separate. All examples below illustrate the model, independent of the sample listings.
 
-Draft 2 changed the words and the order, not the formulas: "target" is now "minimum", and qualifying is decided by the return itself.
+## 1. Does it qualify?
 
-## 1. Returns
+Compare each eligible strategy's unrounded normal return with its own minimum. Equality qualifies. Both mode takes either qualifying strategy. In a single-strategy view only that strategy counts. Exclude strategies above the cash limit from qualification, ranking, backup credit and actionable recommendations.
 
-- **Flip return** = (resale value - selling costs - cash in) / cash in
-- **Rental return** = (yearly rent - vacancy - operating costs) / cash in
-- **Cash in** = purchase + repairs + buying costs, plus holding costs for a flip.
-- Loans are left out of both.
+A missing return is unavailable. A 7.96% rental return can display as 8.0% and still miss an 8% minimum.
 
-## 2. Score each return
+## 2. How does the return score?
 
-`S = 100 * (1 - 0.5 ^ (r ^ p))`, where `r = return / minimum`
+For finite return R, positive minimum T and positive exponent p, use the same units for R and T.
 
-- 50 means the return equals the minimum. A return of zero or less scores 0.
-- p is **0.77** for flips and **3.7** for rentals. They never change with the minimum. Settings keeps them locked, and Maya can unlock and change them (0.25 to 2, and 1 to 6).
+```
+S = 0                                  if R <= 0
+S = 100 × (1 − 0.5 ^ ((R / T) ^ p))    otherwise
+```
 
-## 3. House score
+At R = T the **base** score is 50 for any p. Choose a second anchor above the minimum and solve for the curve shape by taking logarithms twice.
 
-`House score = H + k * (100 - H) * L / 100`
+```
+p = ln(ln(1 − S/100) / ln(0.5)) / ln(R/T)
+```
 
-H is the higher of the two scores, L the lower. A weak backup never lowers the score.
+| Strategy | Default minimum (50 points) | Return for 90 points | Default p |
+| --- | ---: | ---: | ---: |
+| Flip | 10% | 35% | 0.9583180505978206 |
+| Rental | 8% | 12% | 2.960909192485572 |
 
-## 4. Qualified
+Changing a minimum moves the curve without changing p. Advanced controls require unlocking before editing p. The anchors are design choices. The separate market comparison uses a typical return in place of T (5% flip, 7.4% rental by default). It has no effect on decisions or ordering.
 
-`qualified = flip return >= flip minimum OR rental return >= rental minimum`
+## 3. How resilient is the deal?
 
-Uses unrounded returns. Never read from a score. In the Flip or Rental view only that option counts, and an option over the cash limit doesn't count at all.
+Recalculate each strategy with its combined downside inputs, including dependent costs. Individual scenarios in Analysis help identify sensitivity. Only the combined scenario enters the score.
 
-## 5. Market score
+- **Flip** increases repairs by 25%, cuts resale value by 10% and adds two holding months.
+- **Rental** cuts rent by 10%, multiplies the management, maintenance and tax rates and annual insurance by 1.15, and adds 1/12 to the vacancy rate, capped at 100%.
 
-Same as step 2, but divided by the national typical instead of Maya's minimum: **5%** for flips, **7.4%** for rentals. Information only. Never used for ranking.
+Score both returns separately with the same T and p, then blend once.
 
-## Settings
+```
+adjusted = 0.80 × normal score + 0.20 × combined downside score
+```
 
-| Setting | Default |
-| --- | --- |
-| Minimum flip ROI | 10% |
-| Minimum annual rental return | 8% |
-| k | 0.3 |
-| p, flip and rental (locked) | 0.77, 3.7 |
+A 90 and a 40 yield 80. A qualifying return exactly at the minimum with a downside score of zero earns 40. The weights express a preference for resilience. They imply no scenario probability and leave reported normal profit and return unchanged.
 
-Maya can also change every cost estimate for a house.
+## 4. Which properties come first?
 
-## Display rules
+Flip and Rental modes use their respective adjusted score. Both mode uses the higher eligible adjusted score H and the lower L, with L = 0 for a missing backup.
 
-- Rank houses that qualify first, then by score, using unrounded values. Equal scores go by id. Pending listings can't be in the top 3.
-- Both ranks by house score. Flip and Rental rank by that option's score.
-- Nothing is hidden. Houses that qualify neither way sit under "Below minimum".
-- Flag returns over the warning levels, 40% and 11% by default. Say which inputs to check.
-- Money comes first and the score is a small detail. Market score is only on the house page.
-- Show the score as a whole number, never higher than 99.
+```
+house score = H + k × (100 − H) × (L / 100)
+```
 
-## Assumptions to label in the app
+The default backup weight k is 0.30. Scores of 80 and 60 yield 83.6. A zero backup adds nothing. With k between 0 and 1, the bonus cannot reduce H or push it above 100. Two adjusted scores of 49 yield 56.497 even if both normal returns miss their minimums.
 
-The p values, the 5% flip typical, k, the default minimums, and the 40% and 11% warning levels are judgment calls. The 7.4% is the Q3 2026 average single-family cap rate from [Arbor and Chandan](https://www.credaily.com/briefs/single-family-rental-cap-rates-hit-7-4-as-rents-pick-up/).
+Rank qualifying properties first, then by descending full-precision score within each group, then by listing ID for ties. Pending and unscorable listings stay out of actionable picks.
 
-Flip return is for the whole project, not per year. Rental return is per year and leaves out the value of the house she still owns.
+## 5. Sell or hold after renovation?
 
-## Test cases
+When only one eligible strategy qualifies, recommend it. When neither qualifies, report **Below minimum** if the required returns are known, or **Needs data** for an incomplete evaluation. When both qualify, compare annual returns on the capital the investor could free by selling.
 
-| Input | Expected |
-| --- | --- |
-| Flip return 20%, minimum 10% | 69.3 |
-| Rental return 9%, minimum 8% | 65.8 |
-| Those two combined, k = 0.3 | 75.4 |
-| Those two combined, k = 0 | 69.3 |
-| Return equal to minimum | 50 |
-| Return of 0 or below | 0 |
-| Market score for a 20% flip | 86.7 |
-| Market score for a 9% rental | 76.1 |
-| Raising a minimum, return above 0 | score always goes down |
-| P026 with the defaults in SPEC.md | house score 50.6 but not qualified, because neither return reaches its minimum |
+```
+realizable equity = after-repair value − selling costs
+hold return       = annual net rental profit / realizable equity + appreciation
+difference        = hold return − alternative annual reinvestment return
+```
+
+Use net proceeds once. Acquisition and repair costs are already incurred at this decision point. Missing inputs or nonpositive equity make this comparison unavailable.
+
+With the default two-percentage-point tolerance, recommend **Rental** above +2 points and **Flip** below −2 points. The entire interval including both endpoints is **Both competitive**.
+
+For example, selling at $300,000 with $22,500 in costs frees $277,500. Annual net rent of $27,750 earns 10% on that equity. Adding 3% appreciation gives 13%, three points above a 10% alternative, so Rental wins if both qualify. Appreciation, the alternative return and tolerance affect this choice alone. A higher flip score can coexist with a Rental recommendation.

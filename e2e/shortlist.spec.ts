@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { answer, expectSaved, money, open, percent, property, refresh, saveToShortlist, score, shortlistButton, test } from "./helpers";
+import { answer, box, expectSaved, money, open, percent, property, refresh, saveToShortlist, score, shortlistButton, test } from "./helpers";
 
 type Page = Parameters<typeof open>[0];
 const compareBox = (page: Page, id: string) => page.getByRole("checkbox", { name: `Compare ${property(id).address}` });
@@ -20,10 +20,14 @@ test("save 3, refresh, compare, remove, refresh", async ({ page }) => {
   const option = (name: string) => page.getByRole("radiogroup", { name: "Compare as" }).getByRole("radio", { name });
 
   await option("Flip").click();
+  await expect(cells(/^Qualification/)).toContainText(["Qualifies both ways", "Below minimum", "Below minimum"]);
+  await expect(cells(/^Strategy recommendation/)).toContainText(["Both competitive", "Below minimum", "Below minimum"]);
+  await expect(cells(/^Asking price/)).toContainText(houses.map((h) => money(property(h.id).list_price)));
+  await expect(cells(/^Assumed purchase price/)).toContainText(houses.map((h) => money(property(h.id).list_price)));
   await expect(cells(/^Est. profit/)).toContainText(houses.map((h) => money(h.flipProfit)));
   await expect(cells(/^Return/)).toContainText(houses.map((h) => percent(h.flipReturn)));
   await expect(cells(/^Cash needed/)).toContainText(houses.map((h) => money(h.flipCashIn)));
-  await expect(cells(/^Maximum qualifying offer/)).toContainText(houses.map((h) => money(Math.floor(h.maxOfferFlip))));
+  await expect(cells(/^Maximum purchase price/)).toContainText(houses.map((h) => money(Math.floor(h.maxOfferFlip))));
   await expect(cells(/^Flip score/)).toContainText(houses.map((h) => score(h.flipScore)));
   await expect(cells(/^House score/)).toContainText(houses.map((h) => score(h.houseScore)));
   await expect(cells(/^Repairs/)).toContainText(houses.map((h) => money(property(h.id).repair_estimate)));
@@ -51,6 +55,32 @@ test("save 3, refresh, compare, remove, refresh", async ({ page }) => {
   await expect(table(page).getByRole("columnheader")).toHaveCount(2);
 });
 
+test("Compare reflects only applied edits and restores the listing after reset", async ({ page }) => {
+  await saveToShortlist(page, ["P021", "P023"]);
+  await compareLink(page).click();
+  const repairs = table(page).getByRole("row", { name: /^Repairs/ }).getByRole("cell");
+  const profits = table(page).getByRole("row", { name: /^Est. profit/ }).getByRole("cell");
+  const original = property("P021").repair_estimate;
+  const profit = answer("P021").flipProfit;
+  const check = async (increase: number) => {
+    await expect(repairs).toContainText([money(property("P023").repair_estimate), money(original + increase)]);
+    await expect(profits).toContainText([money(answer("P023").flipProfit), money(profit - increase)]);
+  };
+  await check(0);
+  for (const action of ["Discard changes", "Apply changes", "Reset property"]) {
+    await table(page).getByRole("link", { name: property("P021").address }).click();
+    await page.getByRole("tab", { name: "Assumptions" }).click();
+    if (action === "Reset property") await page.getByRole("button", { name: action }).click();
+    else await box(page, "Repairs").fill(String(original + 5000));
+    await page.getByRole("button", { name: action === "Discard changes" ? action : "Apply changes" }).click();
+    if (action !== "Discard changes") await expectSaved(page);
+    await page.getByRole("link", { name: "Compare", exact: true }).click();
+    await check(action === "Apply changes" ? 5000 : 0);
+  }
+  await refresh(page);
+  await check(0);
+});
+
 test("the button to compare appears with the second saved house", async ({ page }) => {
   await open(page, "/");
   await shortlistButton(page, "P021").click();
@@ -58,7 +88,7 @@ test("the button to compare appears with the second saved house", async ({ page 
   await expect(compareLink(page)).toHaveCount(0);
   await shortlistButton(page, "P023").click();
   await compareLink(page).click();
-  await expect(table(page).getByRole("columnheader")).toHaveText([/Mesquite Dr/, /Ash Dr/]);
+  await expect(table(page).getByRole("columnheader")).toHaveText([/Ash Dr/, /Mesquite Dr/]);
   await refresh(page);
   await expect(table(page).getByRole("columnheader")).toHaveCount(2);
 });

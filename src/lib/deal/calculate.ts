@@ -1,5 +1,5 @@
 import { qualifies } from "./qualify";
-import { combineScores, scoreReturn } from "./score";
+import { adjustedScore, combineScores, scoreReturn } from "./score";
 import type { DealInputs, DealLabel, DealResult, FlipResult, HouseKey, RentalResult } from "./types";
 
 type Needed<K extends keyof DealInputs> = Record<K, number>;
@@ -25,9 +25,54 @@ export const RENTAL_INPUTS = [
   "vacancyRate", "managementRate", "maintenanceRate",
 ] as const satisfies readonly HouseKey[];
 
+// Both the stress table and ranking use these same changes on resolved inputs.
+type Change = (inputs: DealInputs) => Partial<DealInputs>;
+const times = (value: number | null, by: number) => (value === null ? null : value * by);
+const plus = (value: number | null, by: number) => (value === null ? null : value + by);
+
+const repairs: Change = (i) => ({ repairs: times(i.repairs, 1.25) });
+const resale: Change = (i) => ({ resaleValue: times(i.resaleValue, 0.9) });
+const longer: Change = (i) => ({ holdingMonths: plus(i.holdingMonths, 2) });
+const rent: Change = (i) => ({ monthlyRent: times(i.monthlyRent, 0.9) });
+/** Everything it costs to run a rental. Vacancy is lost rent, not a cost, so it has its own scenario. */
+const running: Change = (i) => ({
+  managementRate: times(i.managementRate, 1.15), maintenanceRate: times(i.maintenanceRate, 1.15),
+  taxRate: times(i.taxRate, 1.15), insurance: times(i.insurance, 1.15),
+});
+const empty: Change = (i) => ({ vacancyRate: i.vacancyRate === null ? null : Math.min(1, i.vacancyRate + 1 / 12) });
+/** Each of these changes different values, so the order doesn't matter. */
+const all = (...changes: Change[]): Change => (i) => Object.assign({}, ...changes.map((change) => change(i)));
+
+export const downside = {
+  repairs, resale, longer, rent, running, empty,
+  flip: all(repairs, resale, longer),
+  rental: all(rent, running, empty),
+};
+
+function scores(rate: number | null, stressReturn: number | null, minimum: number, curve: number, typical: number | null) {
+  const baseScore = rate === null ? null : scoreReturn(rate, minimum, curve);
+  const stressScore = stressReturn === null ? null : scoreReturn(stressReturn, minimum, curve);
+  return {
+    baseScore, stressReturn, stressScore,
+    score: baseScore === null || stressScore === null ? null : adjustedScore(baseScore, stressScore),
+    marketScore: rate !== null && typical !== null && Number.isFinite(typical) && typical > 0
+      ? scoreReturn(rate, typical, curve) : null,
+  };
+}
+
 export function calculateFlip(inputs: DealInputs): FlipResult | null {
-  const v = pick(inputs, [...FLIP_INPUTS, "flipTarget", "flipTypical", "flipCurve"]);
-  if (!v) return null;
+  const base = flipFinancials(inputs);
+  if (!base) return null;
+  const stress = flipFinancials({ ...inputs, ...downside.flip(inputs) });
+  return {
+    ...base,
+    ...scores(base.return, stress?.return ?? null, inputs.flipTarget!, inputs.flipCurve!, inputs.flipTypical),
+  };
+}
+
+export function flipFinancials(inputs: DealInputs) {
+  const v = pick(inputs, [...FLIP_INPUTS, "flipTarget", "flipCurve"]);
+  if (!v || v.flipTarget <= 0 || v.flipCurve <= 0) return null;
 
   const buyingCosts = v.price * v.buyingRate;
   const holdingCosts = v.holdingMonths * ((v.price * v.taxRate) / 12 + v.insurance / 12 + v.monthlyUtilities);
@@ -53,15 +98,23 @@ export function calculateFlip(inputs: DealInputs): FlipResult | null {
     profit,
     return: returnRate,
     qualified: qualifies(returnRate, v.flipTarget),
-    score: returnRate === null ? null : scoreReturn(returnRate, v.flipTarget, v.flipCurve),
-    marketScore: returnRate === null ? null : scoreReturn(returnRate, v.flipTypical, v.flipCurve),
     maxOffer: Math.max(0, maxOffer),
   };
 }
 
 export function calculateRental(inputs: DealInputs): RentalResult | null {
-  const v = pick(inputs, [...RENTAL_INPUTS, "rentalTarget", "rentalTypical", "rentalCurve"]);
-  if (!v) return null;
+  const base = rentalFinancials(inputs);
+  if (!base) return null;
+  const stress = rentalFinancials({ ...inputs, ...downside.rental(inputs) });
+  return {
+    ...base,
+    ...scores(base.return, stress?.return ?? null, inputs.rentalTarget!, inputs.rentalCurve!, inputs.rentalTypical),
+  };
+}
+
+export function rentalFinancials(inputs: DealInputs) {
+  const v = pick(inputs, [...RENTAL_INPUTS, "rentalTarget", "rentalCurve"]);
+  if (!v || v.rentalTarget <= 0 || v.rentalCurve <= 0) return null;
 
   const buyingCosts = v.price * v.buyingRate;
   const cashIn = v.price + v.repairs + buyingCosts;
@@ -90,8 +143,6 @@ export function calculateRental(inputs: DealInputs): RentalResult | null {
     cashIn,
     return: returnRate,
     qualified: qualifies(returnRate, v.rentalTarget),
-    score: returnRate === null ? null : scoreReturn(returnRate, v.rentalTarget, v.rentalCurve),
-    marketScore: returnRate === null ? null : scoreReturn(returnRate, v.rentalTypical, v.rentalCurve),
     breakEvenYears: profit > 0 ? cashIn / profit : null,
     maxOffer: Math.max(0, maxOffer),
   };

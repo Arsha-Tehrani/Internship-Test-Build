@@ -46,8 +46,8 @@ describe("qualification", () => {
     expect(sides("P026")).toEqual([false, false]);
   });
 
-  it("does not follow the house score: P026 scores over 50 and does not qualify", () => {
-    const deal = rankDeals(deals()).find((d) => d.listing.id === "P026")!;
+  it("does not follow the house score: P026 with full backup weight scores over 50 and does not qualify", () => {
+    const deal = rankDeals(deals({ k: 1 })).find((d) => d.listing.id === "P026")!;
     expect(deal.score).toBeGreaterThan(50);
     expect(deal.qualified).toBe(false);
   });
@@ -57,10 +57,10 @@ describe("qualification", () => {
     expect(qualified(0)).toEqual(qualified(1));
   });
 
-  it("agrees with a score of 50 on every house, since both come from the same return", () => {
+  it("agrees with a base score of 50 on every house, since both come from the same return", () => {
     for (const { result } of deals({}, {}, everyHouse)) for (const side of SIDES) {
       const found = result[side];
-      if (found?.score != null && Math.abs(found.score - 50) > 1e-6) expect(found.qualified).toBe(found.score > 50);
+      if (found?.baseScore != null && Math.abs(found.baseScore - 50) > 1e-6) expect(found.qualified).toBe(found.baseScore > 50);
     }
   });
 });
@@ -78,7 +78,7 @@ describe("the ranking in each view", () => {
   });
 
   it("ranks by the flip or rental score alone when she asks for one", () => {
-    expect(ids(topDeals(rankDeals(deals())))).toEqual(["P021", "P023", "P004"]);
+    expect(ids(topDeals(rankDeals(deals())))).toEqual(["P023", "P021", "P004"]);
     expect(ids(topDeals(rankDeals(deals(), view("flip"))))).toEqual(["P023", "P021", "P004"]);
     expect(ids(topDeals(rankDeals(deals(), view("rental"))))).toEqual(["P021", "P004", "P023"]);
     for (const side of SIDES) for (const deal of rankDeals(deals(), view(side))) {
@@ -92,7 +92,7 @@ describe("the ranking in each view", () => {
   it("shows the better option in Both", () => {
     const ranked = rankDeals(deals());
     const side = (id: string) => ranked.find((d) => d.listing.id === id)!.side;
-    expect([side("P021"), side("P023")]).toEqual(["rental", "flip"]);
+    expect([side("P021"), side("P023"), side("P027")]).toEqual(["flip", "flip", "rental"]);
   });
 
   it("orders equal scores by id, whatever order they arrive in", () => {
@@ -210,14 +210,14 @@ describe("warning levels", () => {
 });
 
 describe("the most she can pay", () => {
-  it("qualifies at the whole-dollar price shown, and not $2 above it, for every house", () => {
+  it("qualifies at the whole-dollar price shown, and not $1 above it, for every house", () => {
     let checked = 0;
     for (const listing of everyHouse) for (const settings of [{}, { flipTarget: 0.35, rentalTarget: 0.12 }]) for (const side of SIDES) {
       const offer = maxOffer(evaluateListing(listing, settings), side);
       if (!offer || offer.most === 0) continue;
       const at = (price: number) => evaluateListing(listing, settings, { price }).result[side]!;
       expect(at(offer.most).qualified, `${listing.id} ${side} at ${offer.most}`).toBe(true);
-      expect(at(offer.most + 2).qualified, `${listing.id} ${side} above ${offer.most}`).toBe(false);
+      expect(at(offer.most + 1).qualified, `${listing.id} ${side} above ${offer.most}`).toBe(false);
       checked++;
     }
     expect(checked).toBeGreaterThan(500);
@@ -317,11 +317,10 @@ describe("stress tests", () => {
 });
 
 describe("the score curves", () => {
-  it("start at 0.77 and 3.7, and the house score still uses them", () => {
-    expect([P_FLIP, P_RENTAL]).toEqual([0.77, 3.7]);
+  it("combines the adjusted strategy scores with the default curves", () => {
+    expect([P_FLIP, P_RENTAL]).toEqual([0.9583180505978206, 2.960909192485572]);
     const { flip, rental, houseScore } = evaluateListing(byId("P021")).result;
-    const scores = [scoreReturn(flip!.return!, 0.1, 0.77), scoreReturn(rental!.return!, 0.08, 3.7)];
-    expect(houseScore).toBeCloseTo(combineScores(scores[0], scores[1], 0.3), 10);
+    expect(houseScore).toBeCloseTo(combineScores(flip!.score!, rental!.score!, 0.3), 10);
   });
 
   const { flipCurve, rentalCurve } = SETTING_FIELDS;
@@ -333,7 +332,12 @@ describe("the score curves", () => {
       for (const [side, curve, minimum, typical] of [["flip", settings.flipCurve, 0.1, 0.05], ["rental", settings.rentalCurve, 0.08, 0.074]] as const) {
         const [was, is] = [before.result[side], after.result[side]];
         if (!was || !is || is.return === null) continue;
-        expect(is, l.id).toEqual({ ...was, score: scoreReturn(is.return, minimum, curve), marketScore: scoreReturn(is.return, typical, curve) });
+        const baseScore = scoreReturn(is.return, minimum, curve);
+        const stressScore = scoreReturn(is.stressReturn!, minimum, curve);
+        expect(is, l.id).toEqual({
+          ...was, baseScore, stressScore, score: 0.8 * baseScore + 0.2 * stressScore,
+          marketScore: scoreReturn(is.return, typical, curve),
+        });
       }
       expect(after.result.label, l.id).toBe(before.result.label);
       expect(after.flags, l.id).toEqual(before.flags);

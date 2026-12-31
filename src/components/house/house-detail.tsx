@@ -2,42 +2,30 @@
 
 import { ArrowLeft, PencilLine } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { readState } from "@/components/deals/filter-deals";
+import { useLayoutEffect, useRef, useState } from "react";
 import { AdjustedBadge, LabelBadge, PendingBadge } from "@/components/app/badges";
 import { useDeals } from "@/components/app/deals-provider";
-import { Disclosure, DisclosureGroup } from "@/components/app/disclosure";
-import { Profit } from "@/components/app/profit";
 import { ShortlistButton } from "@/components/app/shortlist-button";
-import { SourceList } from "@/components/app/source-links";
-import { Message, ReturnNote } from "@/components/app/states";
+import { Message } from "@/components/app/states";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
-  COST_KEYS, FLIP_INPUTS, formatMoney, formatScore, RENTAL_INPUTS, settingKeyFor, type HouseKey, type RankedDeal, type SettingKey, type Side,
+  FLIP_INPUTS, formatMoney, formatPercent, formatScore, HOUSE_FIELDS, HOUSE_ESTIMATE_KEYS,
+  recommend, RENTAL_INPUTS, type HouseKey, type RankedDeal, type Side,
 } from "@/lib/deal";
-import { FlipBreakdown, MarketScores, RentalBreakdown, ScoreExplained } from "./breakdowns";
-import { AssumedCosts, Estimates, fieldId } from "./estimates";
-import { negotiationHint, whyThisScore } from "./explain";
+import { cn } from "@/lib/utils";
+import { Analysis } from "./analysis";
+import { previewDraft, resetDraft, updateDraft, type Draft } from "./draft";
+import { Estimates, HouseField } from "./estimates";
 import { facts, FlagList } from "./flag-list";
 import { OfferSection } from "./offer-section";
-import { SideComparison } from "./side-comparison";
-import { StressSection } from "./stress-section";
+import { CashSummary, SideComparison } from "./side-comparison";
 import { SummaryStrip } from "./summary-strip";
+import { useLeaveGuard } from "./use-leave-guard";
 
-/** Focuses the slider, not the text box, so a phone keyboard doesn't cover the results. */
-function goToField(key: HouseKey) {
-  const field = document.getElementById(fieldId(key));
-  const row = field?.closest("details");
-  if (row) row.open = true;
-  field?.scrollIntoView({ block: "center" });
-  field?.querySelector<HTMLInputElement>('input[type="range"]')?.focus({ preventScroll: true });
-}
-
-/** The option a value matters to, when it is only one of them. */
-function onlySide(key: HouseKey): Side | null {
-  const flip = (FLIP_INPUTS as readonly HouseKey[]).includes(key);
-  const rental = (RENTAL_INPUTS as readonly HouseKey[]).includes(key);
-  return flip === rental ? null : flip ? "flip" : "rental";
-}
+const tabs = ["Overview", "Analysis", "Assumptions"] as const;
+type Tab = typeof tabs[number];
 
 export function HouseDetail({ id }: { id: string }) {
   const { deals } = useDeals();
@@ -49,145 +37,234 @@ export function HouseDetail({ id }: { id: string }) {
       </Message>
     );
   }
-  return <Analysis key={id} deal={deal} total={deals.length} />;
+  return <Property key={id} applied={deal} />;
 }
 
-function Analysis({ deal, total }: { deal: RankedDeal; total: number }) {
-  /** The option the results strip shows. Starts with the stronger one. */
+function Property({ applied }: { applied: RankedDeal }) {
+  const { deals, settings, applyHouse } = useDeals();
+  const [tab, setTab] = useState<Tab>("Overview");
+  const { maxCash } = readState(useSearchParams());
+  const [draft, setDraft] = useState<Draft>({});
+  const [invalid, setInvalid] = useState<HouseKey[]>([]);
+  const [revision, setRevision] = useState(0);
+  const previousDraft = useRef<Draft>({});
+  const [editing, setEditing] = useState<HouseKey | null>(null);
+  const { deal, changes, valid } = previewDraft(applied, deals, settings, draft, maxCash);
   const [side, setSide] = useState<Side>(deal.side ?? "flip");
-  const onTouch = (key: HouseKey) => setSide((now) => onlySide(key) ?? now);
-  const changedCosts = COST_KEYS.filter((key) => deal.resolved.details[key].source === "house").length;
-  const settingKeys = COST_KEYS.map((key) => settingKeyFor(key, deal.listing.state)).filter((key): key is SettingKey => key !== null);
+  const dirty = !!(invalid.length || Object.keys(draft).length);
+  const canApply = valid && !invalid.length;
+  const guard = useLeaveGuard(dirty);
+  const { origin } = guard;
+  const { listing, result, rank } = deal;
+  const toolbar = useRef<HTMLDivElement>(null);
+
+  function replaceDraft(next: Draft) {
+    setDraft(next);
+    setInvalid([]);
+    setRevision((n) => n + 1);
+  }
+  function finish(apply: boolean) {
+    if (apply && !canApply) return;
+    if (apply) applyHouse(listing.id, changes);
+    replaceDraft({});
+    setEditing(null);
+    if (guard.confirming) guard.proceed();
+    else document.getElementById("tab-" + tab)?.focus({ preventScroll: true });
+  }
+  function onTouch(key: HouseKey) {
+    const flip = (FLIP_INPUTS as readonly HouseKey[]).includes(key);
+    const rental = (RENTAL_INPUTS as readonly HouseKey[]).includes(key);
+    if (flip !== rental) setSide(flip ? "flip" : "rental");
+  }
+  function edit(key: HouseKey) {
+    onTouch(key);
+    previousDraft.current = draft;
+    onInvalid(key, false);
+    setEditing(key);
+  }
+  function onInvalid(key: HouseKey, problem: boolean) {
+    setInvalid((keys) => keys.includes(key) === problem ? keys : problem ? [...keys, key] : keys.filter((k) => k !== key));
+  }
+  function closeEditor() {
+    if (editing && invalid.includes(editing)) {
+      setDraft(previousDraft.current);
+      onInvalid(editing, false);
+    }
+    setEditing(null);
+  }
+  const fields = {
+    revision, applied, deal, draft, onTouch, onInvalid,
+    onChange: (key: HouseKey, value: number | null) => setDraft((current) => updateDraft(applied, current, key, value)),
+  };
+  function select(next: Tab) {
+    if (next === tab) return;
+    setTab(next);
+    if (toolbar.current && toolbar.current.getBoundingClientRect().top <= 60) window.scrollTo(0, 0);
+  }
+  const strip = maxCash !== null ? <CashSummary deal={deal} maxCash={maxCash} /> : <SummaryStrip deal={deal} side={side} onSide={setSide} />;
+  const actions = (
+    <div className="flex gap-2 max-sm:w-full [&_button]:flex-1">
+      <Button size="sm" variant="outline" onClick={() => finish(false)}>Discard changes</Button>
+      <Button size="sm" disabled={!canApply} onClick={() => finish(true)}>Apply changes</Button>
+    </div>
+  );
 
   return (
-    <>
-      <Top deal={deal} total={total} />
-      <div className="mt-3 space-y-3">
-        <div className="grid items-start gap-3 lg:grid-cols-[1.4fr_1fr]">
-          <section aria-labelledby="outlook-title" className="rounded-xl border bg-card p-4">
-            <h2 id="outlook-title" className="font-semibold">
-              Investment outlook
-            </h2>
-            <SideComparison deal={deal} className="mt-1" />
-            <p className="mt-1 border-t pt-2.5 text-sm">{whyThisScore(deal)}</p>
-            <Button variant="outline" className="mt-3 bg-card" onClick={() => goToField("price")}>
-              <PencilLine aria-hidden /> Change the estimates
-            </Button>
-          </section>
-
-          <div className="space-y-3">
-            {deal.flags.length > 0 && (
-              <section aria-labelledby="flags-title" className="rounded-xl bg-check-soft p-4">
-                <h2 id="flags-title" className="mb-2 font-semibold">
-                  Verify first
-                </h2>
-                <FlagList flags={deal.flags} />
-                <details className="mt-1 text-sm">
-                  <summary className="flex min-h-11 w-fit cursor-pointer items-center rounded font-medium text-primary outline-none focus-visible:ring-3 focus-visible:ring-ring">
-                    Where these limits come from
-                  </summary>
-                  <p className="max-w-prose">
-                    They are our own judgment calls, and they never change a number, the ranking or what qualifies.
-                  </p>
-                  <Link
-                    href="/settings#warnings"
-                    className="inline-flex min-h-11 items-center rounded font-medium text-primary underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring"
-                  >
-                    Change the levels for high returns
-                  </Link>
-                </details>
-              </section>
-            )}
-
-            <OfferSection deal={deal} />
+    <div className="pb-24 [&_a]:scroll-mt-24 [&_button]:scroll-mt-24 [&_summary]:scroll-mt-24 [&_button]:focus-visible:ring-3 [&_button]:focus-visible:ring-ring">
+      <Link href={origin.href} data-return={origin.back ? "back" : undefined}
+        onNavigate={(event) => { if (origin.back) { event.preventDefault(); guard.back(); } }}
+        className="-mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg pr-2 text-sm font-medium text-primary hover:underline">
+        <ArrowLeft aria-hidden className="size-4" /> {origin.label}
+      </Link>
+      <header className="mb-3 flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h1 className="text-xl leading-7 font-semibold tracking-tight sm:text-2xl">{listing.address}</h1>
+          <p className="text-sm text-muted-foreground">{listing.city}, {listing.state} {listing.zip}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+            {listing.status === "Pending" ? <PendingBadge /> : <span>{listing.status}</span>}
+            {maxCash !== null && <span>Cash limit {formatMoney(maxCash)}</span>}
+            {deal.overCash.length === 0 ? <LabelBadge label={result.label} /> :
+              deal.side ? <LabelBadge label={deal.qualified ? deal.side : "neither"} /> :
+              <span>{recommend(deal).label}</span>}
+            {deal.resolved.adjusted && <AdjustedBadge />}
+            <span className="text-muted-foreground">{dirty && "Preview · "}{rank === null ? "Not ranked" : "Rank #" + rank} · House score{" "}
+              <span data-testid="house-score" className="font-medium text-foreground tabular-nums">{formatScore(deal.score)}</span>
+            </span>
           </div>
         </div>
-
-        <DisclosureGroup>
-          <Disclosure title="Stress test" summary="If things go worse">
-            <StressSection deal={deal} />
-          </Disclosure>
-          <Disclosure title="Flip calculation" summary={deal.result.flip ? <Profit value={deal.result.flip.profit} /> : "Needs data"}>
-            <FlipBreakdown deal={deal} onEdit={goToField} />
-          </Disclosure>
-          <Disclosure title="Rental calculation" summary={deal.result.rental ? <><Profit value={deal.result.rental.profit} /> a year</> : "Needs data"}>
-            <RentalBreakdown deal={deal} onEdit={goToField} />
-          </Disclosure>
-        </DisclosureGroup>
-
-        {/* The strip sticks only inside this box, so it is there while she changes numbers and gone everywhere else. */}
-        <div className="rounded-xl border bg-card max-md:-mx-4 max-md:rounded-none max-md:border-x-0 max-md:px-4">
-          <SummaryStrip deal={deal} side={side} onSide={setSide} />
-          <div className="max-md:-mx-4">
-            <Estimates deal={deal} onTouch={onTouch} />
-            <div className="border-t">
-              <Disclosure title="Costs we assumed" summary={changedCosts > 0 ? `${changedCosts} changed` : "Averages you can change"}>
-                <AssumedCosts deal={deal} onTouch={onTouch} />
-              </Disclosure>
-            </div>
+        <ShortlistButton listing={listing} />
+      </header>
+      <div ref={toolbar} className="sticky top-(--header) z-[6] -mx-4 mb-3 border-y bg-card px-4 sm:mx-0 sm:rounded-xl sm:border">
+        <div className="flex items-center justify-between gap-4">
+          <div role="tablist" aria-label="Property details" className="flex w-full sm:w-auto">
+            {tabs.map((name, index) => (
+              <button type="button" role="tab" id={"tab-" + name} key={name} aria-selected={tab === name}
+                aria-controls={"panel-" + name} tabIndex={tab === name ? 0 : -1}
+                onClick={() => select(name)}
+                onKeyDown={(event) => {
+                  const next = { ArrowLeft: (index + 2) % 3, ArrowRight: (index + 1) % 3, Home: 0, End: 2 }[event.key];
+                  if (next === undefined) return;
+                  event.preventDefault();
+                  select(tabs[next]);
+                  document.getElementById("tab-" + tabs[next])?.focus({ preventScroll: true });
+                }}
+                className="h-11 flex-1 cursor-pointer px-2 text-sm font-medium text-muted-foreground transition-colors hover:text-primary aria-selected:text-primary aria-selected:shadow-[inset_0_-2px_0_var(--primary)] sm:px-5">
+                {name}
+              </button>
+            ))}
           </div>
+          <span className="hidden truncate text-sm font-medium text-muted-foreground sm:block">{listing.address}</span>
         </div>
-
-        <DisclosureGroup>
-          <Disclosure title="Compared with the market" summary="National averages">
-            <MarketScores deal={deal} />
-          </Disclosure>
-          <Disclosure title="How the score works" summary={`House score ${formatScore(deal.result.houseScore)}`}>
-            <ScoreExplained deal={deal} />
-          </Disclosure>
-          <Disclosure title="Sources" summary="Where the averages are from">
-            <ReturnNote className="mb-2 max-w-prose text-sm text-muted-foreground" />
-            <SourceList keys={[...settingKeys, "flipTypical", "rentalTypical"]} />
-          </Disclosure>
-        </DisclosureGroup>
+        {tab === "Assumptions" && strip}
       </div>
-    </>
+      <div id="panel-Overview" role="tabpanel" aria-labelledby="tab-Overview" hidden={tab !== "Overview"}>
+        {tab === "Overview" && <Overview deal={deal} edit={edit} />}
+      </div>
+      <div id="panel-Analysis" role="tabpanel" aria-labelledby="tab-Analysis" hidden={tab !== "Analysis"}>
+        {tab === "Analysis" && <Analysis deal={deal} onEdit={edit} />}
+      </div>
+      <div id="panel-Assumptions" role="tabpanel" aria-labelledby="tab-Assumptions" hidden={tab !== "Assumptions"}>
+        {(tab === "Assumptions" || invalid.some((key) => key !== editing)) &&
+          <Estimates editing={editing} {...fields} reset={() => replaceDraft(resetDraft(applied))} invalid={!!invalid.length} />}
+      </div>
+      {dirty && !guard.confirming && !editing && (
+        <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-[8] border-t bg-card shadow-lg md:bottom-0">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-1 px-4 py-2">
+            <span role="status" className={cn("text-sm font-medium", !canApply && "text-destructive")}>
+              {canApply ? "Unsaved changes · Preview only" : "Check the highlighted fields in Assumptions"}
+            </span>
+            {actions}
+          </div>
+        </div>
+      )}
+      {editing && (
+        <Modal title="Edit assumption" close={closeEditor}>
+          {strip}
+          <HouseField {...fields} houseKey={editing} />
+          <div className="mt-2 flex items-center justify-between gap-3">
+            <span className="text-sm text-muted-foreground">Preview only. Apply changes to save.</span>
+            <Button onClick={closeEditor}>{invalid.includes(editing) ? "Cancel" : "Done"}</Button>
+          </div>
+        </Modal>
+      )}
+      {guard.confirming && (
+        <Modal title="Unsaved changes" close={guard.stay}>
+          <p className="my-4 text-sm">{canApply ? "Apply these changes to " + listing.address + " before leaving?" : "Correct the invalid fields in Assumptions before applying."}</p>
+          {actions}
+          <Button className="mt-2 w-full" variant="ghost" onClick={guard.stay}>Continue editing</Button>
+        </Modal>
+      )}
+    </div>
   );
 }
 
-function Top({ deal, total }: { deal: RankedDeal; total: number }) {
-  const { listing, result, resolved, rank } = deal;
-  const { price } = resolved.details;
-  const pending = listing.status === "Pending";
+function Modal({ title, close, children }: { title: string; close(): void; children: React.ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const dialog = ref.current!;
+    const trigger = document.activeElement;
+    dialog.showModal();
+    dialog.querySelector("h2")?.focus({ preventScroll: true });
+    return () => {
+      dialog.close();
+      if (trigger instanceof HTMLElement) trigger.focus({ preventScroll: true });
+    };
+  }, []);
   return (
-    <header>
-      <Link
-        href="/"
-        className="-mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg pr-2 text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring"
-      >
-        <ArrowLeft aria-hidden className="size-4" /> All deals
-      </Link>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-xl leading-7 font-semibold tracking-tight sm:text-2xl">{listing.address}</h1>
-          <p className="text-muted-foreground">
-            {listing.city}, {listing.state} {listing.zip}
-          </p>
-        </div>
-        <ShortlistButton listing={listing} />
+    <dialog ref={ref} aria-labelledby="dialog-title" onCancel={(event) => { event.preventDefault(); close(); }}
+      className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-md overscroll-contain rounded-xl bg-card p-4 text-foreground shadow-xl backdrop:bg-foreground/40">
+      <h2 tabIndex={-1} id="dialog-title" className="mb-2 font-semibold outline-none">{title}</h2>
+      {children}
+    </dialog>
+  );
+}
+
+function Overview({ deal, edit }: { deal: RankedDeal; edit(key: HouseKey): void }) {
+  const { listing, resolved: { inputs }, flags } = deal;
+  const recommendation = recommend(deal);
+  const asking = listing.listPrice;
+  const delta = asking !== null && inputs.price !== null ? inputs.price - asking : null;
+  return (
+    <div className="grid items-start gap-3 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200 lg:grid-cols-[1.45fr_1fr]">
+      <div className="space-y-3">
+        <section className="rounded-xl border bg-card p-4 sm:p-5">
+          <p className="text-sm text-muted-foreground">{[...facts(listing), listing.daysListed + (listing.daysListed === 1 ? " day listed" : " days listed")].join(" · ")}</p>
+          <div className="mt-3 flex flex-wrap gap-x-3 gap-y-2 sm:gap-x-8">
+            <div><p className="text-sm text-muted-foreground">Asking price</p><p className="text-xl font-semibold">{formatMoney(asking)}</p></div>
+            <button type="button" aria-label="Edit assumed purchase price" onClick={() => edit("price")} className="group min-h-11 cursor-pointer rounded text-left">
+              <span className="flex items-center gap-1 text-sm text-primary group-hover:underline">Assumed purchase price <PencilLine aria-hidden className="size-4" /></span>
+              <span className="text-xl font-semibold">{formatMoney(inputs.price)}</span>
+            </button>
+          </div>
+          {delta !== null && delta !== 0 && <p className="mt-1 text-sm font-medium text-changed">
+            {formatMoney(Math.abs(delta))}{asking ? " (" + formatPercent(Math.abs(delta) / asking) + ")" : ""} {delta > 0 ? "above" : "below"} asking
+          </p>}
+          <div className="mt-4 grid grid-cols-3 gap-2 border-t pt-2">
+            {HOUSE_ESTIMATE_KEYS.filter((key) => key !== "price").map((key) => (
+              <button type="button" key={key} aria-label={"Edit " + HOUSE_FIELDS[key].label} onClick={() => edit(key)}
+                className="block min-h-11 min-w-0 cursor-pointer rounded-lg py-1 text-left text-sm hover:bg-muted [overflow-wrap:anywhere]">
+                <span className="flex items-center gap-1 text-primary">{HOUSE_FIELDS[key].label}<PencilLine aria-hidden className="hidden size-3.5 sm:block" /></span>
+                <span className="font-semibold">{formatMoney(inputs[key])}{key === "monthlyRent" && " / mo"}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+        <section className="rounded-xl border bg-card p-4 sm:p-5">
+          <h2 className="text-sm font-medium text-muted-foreground">Recommended strategy</h2>
+          <p className="mt-0.5 text-xl font-semibold">{recommendation.label}</p>
+          <p className="mt-1 max-w-prose text-sm">{recommendation.reason}</p>
+          <SideComparison deal={deal} className="mt-4" />
+          <p className="mt-4 text-xs text-muted-foreground">All cash, before income tax.</p>
+        </section>
       </div>
-      <p className="mt-1.5">
-        <span className="text-lg font-semibold tabular-nums">{price.value === null ? "Price missing" : formatMoney(price.value)}</span>
-        {price.source === "house" && <span className="ml-2 text-sm text-changed">Your price. Listed at {formatMoney(price.original)}.</span>}
-      </p>
-      <p className="text-sm text-muted-foreground">{facts(listing).join(" · ")}</p>
-      <p className="mt-0.5 max-w-prose text-sm text-muted-foreground">
-        <span className="font-medium text-foreground">
-          Listed {listing.daysListed} {listing.daysListed === 1 ? "day" : "days"}.
-        </span>{" "}
-        {pending ? "Another buyer already has an offer in." : negotiationHint(listing.daysListed)}
-      </p>
-      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <LabelBadge label={result.label} />
-        {pending && <PendingBadge />}
-        {resolved.adjusted && <AdjustedBadge />}
-        <p className="text-sm text-muted-foreground">
-          {rank === null ? "Not ranked" : `Ranked ${rank} of ${total}`} · House score{" "}
-          <span data-testid="house-score" className="font-medium text-foreground tabular-nums">
-            {result.houseScore === null ? "needs data" : formatScore(result.houseScore)}
-          </span>
-        </p>
+      <div className="space-y-3">
+        {flags.length > 0 && <section aria-label="Verify first" className="rounded-xl bg-check-soft p-4">
+          <h2 className="mb-2 font-semibold">Verify first</h2>
+          <FlagList flags={flags} />
+          <Link href="/settings#warnings" className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline">Review warning levels</Link>
+        </section>}
+        <OfferSection deal={deal} />
       </div>
-    </header>
+    </div>
   );
 }

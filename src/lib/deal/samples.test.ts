@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import { samples } from "../../../data/samples/load";
 import { parseSeed } from "../seed-data";
 import { evaluateListing, rankDeals, topDeals, type Listing } from ".";
-import { expectAnswer, expectFinite } from "./test-answers";
+import { expectAnswer, expectFinite, fixtureCosts } from "./test-answers";
 
 /** The whole model on hundreds of invented houses: great, average, bad, suspicious and broken ones. */
 describe.each(samples)("sample $name", ({ houses, ranking, listings: answers }) => {
   const listings = new Map(parseSeed(houses).map((listing) => [listing.id, listing]));
   const listing = (id: string) => listings.get(id) as Listing;
-  const ranked = rankDeals([...listings.values()].map((l) => evaluateListing(l)));
+  const ranked = rankDeals([...listings.values()].map((l) => evaluateListing(l, fixtureCosts)));
   const inGroup = (group: string) => {
     const ids = houses.filter((house) => house.group === group).map((house) => house.id);
     expect(ids.length, group).toBeGreaterThan(0);
@@ -16,17 +16,20 @@ describe.each(samples)("sample $name", ({ houses, ranking, listings: answers }) 
   };
 
   it.each(answers)("$id matches the answer key", (want) => {
-    const { result } = evaluateListing(listing(want.id));
+    const { result } = evaluateListing(listing(want.id), fixtureCosts);
     expectAnswer(result, want);
     expectFinite(result);
   });
 
-  /** The answer key sorts by house score alone. Draft 2 puts every house that qualifies first. */
+  /** The answer key sorts by house score alone. The app puts every house that qualifies first. */
   const qualifies = new Map(answers.map((answer) => [answer.id, answer.meetsATarget]));
   const expectedOrder = [...ranking.filter((id) => qualifies.get(id)), ...ranking.filter((id) => !qualifies.get(id))];
 
   it("ranks qualifying houses first, each part in the answer key's order, with houses that can't be scored last", () => {
-    expect(ranked.filter((deal) => deal.rank !== null).map((deal) => deal.listing.id)).toEqual(expectedOrder);
+    expect(ranked.filter((deal) => deal.score !== null).map((deal) => deal.listing.id)).toEqual(expectedOrder);
+    const available = expectedOrder.filter((id) => listing(id).status !== "Pending");
+    expect(ranked.filter((deal) => deal.rank !== null).map((deal) => deal.listing.id)).toEqual(available);
+    expect(ranked.filter((deal) => deal.rank !== null).map((deal) => deal.rank)).toEqual(available.map((_, i) => i + 1));
     expect(ranked.slice(ranking.length).every((deal) => deal.rank === null)).toBe(true);
   });
 
@@ -60,7 +63,7 @@ describe.each(samples)("sample $name", ({ houses, ranking, listings: answers }) 
     for (const { listing: house, result } of ranked) {
       for (const [side, target] of [["flip", 0.1], ["rental", 0.08]] as const) {
         const price = result[side]?.maxOffer ?? 0;
-        if (price > 0) expect(evaluateListing(house, {}, { price }).result[side]?.return, `${house.id} ${side}`).toBeCloseTo(target, 9);
+        if (price > 0) expect(evaluateListing(house, fixtureCosts, { price }).result[side]?.return, `${house.id} ${side}`).toBeCloseTo(target, 9);
       }
     }
   });
@@ -74,7 +77,7 @@ describe.each(samples)("sample $name", ({ houses, ranking, listings: answers }) 
       ];
       for (const change of worse) {
         if (!change || result.houseScore === null) continue;
-        const after = evaluateListing(house, {}, change).result.houseScore;
+        const after = evaluateListing(house, fixtureCosts, change).result.houseScore;
         expect(after ?? 0, `${house.id} ${JSON.stringify(change)}`).toBeLessThanOrEqual(result.houseScore + 1e-9);
       }
     }

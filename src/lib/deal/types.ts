@@ -51,7 +51,7 @@ export type Side = "flip" | "rental";
 /** Settings that are the same for every house and can't be changed on one house. */
 export const GLOBAL_KEYS = [
   "flipTarget", "rentalTarget", "k", "flipTypical", "rentalTypical", "flipWarning", "rentalWarning",
-  "flipCurve", "rentalCurve",
+  "flipCurve", "rentalCurve", "appreciation", "alternativeReturn", "tolerance",
 ] as const;
 export type GlobalKey = (typeof GLOBAL_KEYS)[number];
 
@@ -99,6 +99,10 @@ export interface FlipResult {
   return: number | null;
   /** The return reaches her minimum. Decided by the return itself, never by a score. */
   qualified: boolean;
+  baseScore: number | null;
+  stressReturn: number | null;
+  stressScore: number | null;
+  /** Weighted base and downside score for ranking. */
   score: number | null;
   marketScore: number | null;
   /** Most she can pay and still reach the flip minimum. Never below 0. */
@@ -119,6 +123,10 @@ export interface RentalResult {
   cashIn: number;
   return: number | null;
   qualified: boolean;
+  baseScore: number | null;
+  stressReturn: number | null;
+  stressScore: number | null;
+  /** Weighted base and downside score for ranking. */
   score: number | null;
   marketScore: number | null;
   breakEvenYears: number | null;

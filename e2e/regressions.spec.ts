@@ -1,14 +1,24 @@
 import { expect, type Page } from "@playwright/test";
 import {
   answer, box, card, disclosure, expectSaved, field, open, openUnfolded, pinned, preview, property, saveStatus, saveToShortlist, showFilters, slider,
-  summary, test,
+  idsIn, score, test, unfold,
 } from "./helpers";
+import { HOUSE_FIELDS } from "../src/lib/deal/defaults";
 import { rememberVisitor } from "./support/neon-visitors";
 
 /**
  * Mistakes that a person, a review or a screenshot found after every test had passed.
  * Each test here failed when its fix was taken out. docs/BUILD_NOTES.md has the story.
  */
+
+const repairs = HOUSE_FIELDS.repairs.label;
+const apply = (page: Page) => page.getByRole("button", { name: "Apply changes" }).click();
+
+async function edit(page: Page) {
+  await open(page, "/house/P021");
+  await page.getByRole("tab", { name: "Assumptions" }).click();
+  await unfold(page);
+}
 
 const compareBox = (page: Page, id: string) => page.getByRole("checkbox", { name: `Compare ${property(id).address}` });
 
@@ -50,15 +60,14 @@ test("a loss is worded the same on the card, the house page and in Compare", asy
   const loss = /Loss of −\$[\d,]+/;
   const twice = /−\$[\d,.K]+(\/yr)? loss/i;
   expect(answer("P010").flipProfit).toBeLessThan(0);
-  await open(page, "/?strategy=flip");
+  await openUnfolded(page, "/?strategy=flip");
   await expect(card(page, "P010")).toContainText(loss);
   await expect(card(page, "P010")).not.toContainText(twice);
   await open(page, "/?preview=P010");
   await expect(preview(page)).toContainText(loss);
   await expect(preview(page)).not.toContainText(twice);
   await openUnfolded(page, "/house/P010");
-  await summary(page).getByRole("radio", { name: "Flip" }).click();
-  await expect(summary(page)).toContainText(loss);
+  await expect(page.locator("main")).toContainText(loss);
   await expect(page.locator("main")).not.toContainText(twice);
   await open(page, "/compare?houses=P010,P021");
   await page.getByRole("radio", { name: "Flip" }).click();
@@ -91,15 +100,13 @@ test("a 4th Compare box says why it is blocked, but isn't marked as disabled", a
   await expect(compareBox(page, "P029")).toHaveAccessibleDescription(/compare 3 at a time/);
 });
 
-test("a house score of 50 never reads as qualifying", async ({ page }) => {
-  // P026 scores just over 50 and is below both minimums.
+test("the same below-minimum result appears on Shortlist and Overview", async ({ page }) => {
   await saveToShortlist(page, ["P026"]);
   await open(page, "/shortlist");
   await expect(page.getByRole("listitem").filter({ hasText: property("P026").address })).toContainText("Below minimum");
   await openUnfolded(page, "/house/P026");
-  await expect(page.getByTestId("house-score")).toHaveText("51");
-  await expect(page.locator("main")).toContainText("The house score is still 51 because both come close.");
-  await expect(disclosure(page, "How the score works")).toContainText("two near misses can add up to more than 50 without qualifying");
+  await expect(page.getByTestId("house-score")).toHaveText(score(answer("P026").houseScore));
+  await expect(page.locator("main")).toContainText("Below minimum");
 });
 
 test("no matches only mentions price when a price filter is on", async ({ page }) => {
@@ -114,6 +121,10 @@ test("no matches only mentions price when a price filter is on", async ({ page }
 test("holding time says it is in months", async ({ page }) => {
   for (const path of ["/house/P021", "/settings"]) {
     await openUnfolded(page, path);
+    if (path.startsWith("/house")) {
+      await page.getByRole("tab", { name: "Assumptions" }).click();
+      await unfold(page);
+    }
     await expect(field(page, "Holding time").getByText("months", { exact: true })).toBeVisible();
   }
 });
@@ -121,7 +132,7 @@ test("holding time says it is in months", async ({ page }) => {
 test("Settings doesn't claim every value was looked up", async ({ page }) => {
   await openUnfolded(page, "/settings");
   const sources = disclosure(page, "Data sources and methods");
-  await expect(sources).toContainText("Mostly averages we looked up.");
+  await expect(sources).toContainText('We label modeling choices without a published source as "Our assumption".');
   await expect(sources.getByRole("term").filter({ hasText: "Utilities while holding" }).locator("..")).toContainText("Our assumption");
 });
 
@@ -140,10 +151,10 @@ test.describe("keyboard focus isn't lost when the pressed button disappears", ()
   const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).press("Enter");
 
   test("Reset, on one value", async ({ page }) => {
-    await open(page, "/house/P021");
-    await box(page, "Repairs").fill("50000");
-    await press(page, "Reset Repairs");
-    await expect(slider(page, "Repairs")).toBeFocused();
+    await edit(page);
+    await box(page, repairs).fill("50000");
+    await press(page, `Reset ${repairs}`);
+    await expect(slider(page, repairs)).toBeFocused();
   });
 
   test("Reset, on one setting", async ({ page }) => {
@@ -153,17 +164,19 @@ test.describe("keyboard focus isn't lost when the pressed button disappears", ()
     await expect(box(page, "Minimum flip ROI")).toBeFocused();
   });
 
-  test("Reset this house", async ({ page }) => {
-    await open(page, "/house/P021");
-    await box(page, "Repairs").fill("50000");
-    await press(page, "Reset this house");
-    await expect(page.getByRole("heading", { name: "Your estimates" })).toBeFocused();
+  test("Reset property", async ({ page }) => {
+    await edit(page);
+    await box(page, repairs).fill("50000");
+    await press(page, "Reset property");
+    await expect(box(page, repairs)).toHaveValue("$27,000");
+    await expect(page.getByRole("tab", { name: "Assumptions" })).toHaveAttribute("aria-selected", "true");
   });
 
   test("Couldn't save, retry", async ({ page }) => {
-    await open(page, "/house/P021");
+    await edit(page);
     await page.route("**/api/**", (route) => route.abort());
-    await box(page, "Repairs").fill("60000");
+    await box(page, repairs).fill("60000");
+    await apply(page);
     await expect(page.getByRole("button", { name: "Couldn't save, retry" })).toBeVisible();
     await page.unroute("**/api/**");
     await press(page, "Couldn't save, retry");
@@ -194,7 +207,7 @@ test.describe("keyboard focus isn't lost when the pressed button disappears", ()
 });
 
 test("each value's name is level with its text box", async ({ page }) => {
-  await openUnfolded(page, "/house/P021");
+  await edit(page);
   const gaps = await page.getByRole("textbox").evaluateAll((boxes) =>
     (boxes as HTMLInputElement[]).map((input) => ({
       name: input.labels?.[0]?.textContent,
@@ -206,18 +219,23 @@ test("each value's name is level with its text box", async ({ page }) => {
 
 test("an edit shows up in another open tab without a refresh", async ({ page, context }) => {
   const other = await context.newPage();
-  await open(page, "/house/P021");
-  await open(other, "/");
-  await expect(card(other, "P021")).toContainText("Rank 1");
-  await box(page, "Repairs").fill("150000");
-  await expect(card(other, "P021")).not.toContainText(/Rank 1(?!\d)/);
+  await edit(page);
+  await openUnfolded(other, "/");
+  const position = async () => (await idsIn(other)).indexOf("P021");
+  const original = await position();
+  expect(original).toBeGreaterThanOrEqual(0);
+  await box(page, repairs).fill("150000");
+  await expect(card(other, "P021")).not.toContainText("Adjusted");
+  await apply(page);
+  await expect.poll(position).toBeGreaterThan(original);
   await expect(card(other, "P021")).toContainText("Adjusted");
 });
 
 test("a change that failed to save is sent on the next visit", async ({ page, browser }) => {
-  await open(page, "/house/P021");
+  await edit(page);
   await page.route("**/api/**", (route) => route.abort());
-  await box(page, "Repairs").fill("50000");
+  await box(page, repairs).fill("50000");
+  await apply(page);
   await expect(page.getByRole("button", { name: "Couldn't save, retry" })).toBeVisible();
   await page.goto("about:blank");
   await page.unroute("**/api/**");
@@ -227,8 +245,8 @@ test("a change that failed to save is sent on the next visit", async ({ page, br
   // The same visitor with an empty browser can only get it from the server.
   const context = await browser.newContext({ storageState: { cookies: await page.context().cookies(), origins: [] } });
   const elsewhere = await context.newPage();
-  await open(elsewhere, "/house/P021");
-  await expect(box(elsewhere, "Repairs")).toHaveValue("$50,000");
+  await edit(elsewhere);
+  await expect(box(elsewhere, repairs)).toHaveValue("$50,000");
   await rememberVisitor(context);
   await context.close();
 });

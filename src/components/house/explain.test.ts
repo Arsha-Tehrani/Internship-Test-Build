@@ -24,7 +24,10 @@ describe("whyThisScore", () => {
     expect(whyThisScore(deal("P010"))).toBe("It is below your minimum both ways: a loss as a flip and 2.9% a year as a rental (your minimum is 8%).");
   });
   it("explains a score over 50 that still misses both targets", () => {
-    expect(whyThisScore(deal("P026"))).toMatch(/The house score is still 51 because both come close\.$/);
+    const nearMiss = deal("P026", {}, { k: 1 });
+    expect(nearMiss.result.meetsATarget).toBe(false);
+    expect(nearMiss.result.houseScore).toBeGreaterThan(50);
+    expect(whyThisScore(nearMiss)).toMatch(/The house score is still 58 because both come close\.$/);
     expect(whyThisScore(deal("P002"))).not.toMatch(/still/);
   });
   it("uses her own targets", () => {
@@ -37,7 +40,7 @@ describe("whyThisScore", () => {
     expect(whyThisScore(deal("P010", {}, {}, { monthlyRent: null }))).toBe(
       "It is below your minimum: a loss as a flip. The rental can't be scored. Rent is missing.",
     );
-    expect(whyThisScore(deal("P021", {}, {}, { listPrice: null }))).toBe("It can't be scored yet. Purchase price is missing.");
+    expect(whyThisScore(deal("P021", {}, {}, { listPrice: null }))).toBe("It can't be scored yet. Assumed purchase price is missing.");
     expect(whyThisScore(deal("P021", {}, {}, { resaleValue: null, monthlyRent: null }))).toBe(
       "It can't be scored yet. Resale value is missing. Rent is missing.",
     );
@@ -80,7 +83,7 @@ describe("lines", () => {
     };
     expect(changed(deal("P001"))).toEqual([]);
     expect(changed(deal("P001", { insurance: 9000 }))).toEqual(["Holding costs"]);
-    expect(changed(deal("P001", { price: 150000 }))).toEqual(["Purchase price"]);
+    expect(changed(deal("P001", { price: 150000 }))).toEqual(["Assumed purchase price"]);
   });
   it("say where insurance came from", () => {
     const basis = (d: ReturnType<typeof deal>) => rentalLines(d)!.costs[4].basis;
@@ -121,7 +124,7 @@ describe("the highest qualifying price", () => {
 });
 
 it("the market score note uses the typical return and not her target", () => {
-  expect(marketScoreNote(deal("P001"), "rental")).toContain("typical rental nationally (7.4% return)");
+  expect(marketScoreNote(deal("P001"), "rental")).toContain("rental benchmark (7.4% return)");
 });
 
 it("the days listed hint changes with time", () => {

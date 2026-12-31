@@ -6,7 +6,7 @@ import {
   calculateDeal, combineScores, evaluateListing, formatMoney, formatMoneyShort, formatPercent, formatScore,
   P_FLIP, P_RENTAL, rankDeals, resolveInputs, scoreReturn, SETTING_FIELDS, SETTING_KEYS, sliderRange, HOUSE_FIELDS, topDeals,
 } from ".";
-import { expectAnswer, expectFinite } from "./test-answers";
+import { expectAnswer, expectFinite, fixtureCosts } from "./test-answers";
 import type { DealInputs, HouseChanges, Listing, SettingsChanges } from ".";
 
 const listings = parseSeed(properties);
@@ -20,16 +20,16 @@ describe("answer key", () => {
   });
 
   it.each(expected.listings)("$id matches", (want) => {
-    expectAnswer(evaluateListing(byId(want.id)).result, want);
+    expectAnswer(evaluateListing(byId(want.id), fixtureCosts).result, want);
   });
 
   it("ranks in the same order", () => {
-    const order = evaluateAll().filter((d) => d.listing.status !== "Pending").map((d) => d.listing.id);
+    const order = evaluateAll(fixtureCosts).filter((d) => d.listing.status !== "Pending").map((d) => d.listing.id);
     expect(order).toEqual(expected.rankingWithoutPending);
   });
 
-  it("pins P021, P023, P004", () => {
-    expect(topDeals(evaluateAll()).map((d) => d.listing.id)).toEqual(["P021", "P023", "P004"]);
+  it("pins P023, P021, P004", () => {
+    expect(topDeals(evaluateAll(fixtureCosts)).map((d) => d.listing.id)).toEqual(["P023", "P021", "P004"]);
   });
 });
 
@@ -37,10 +37,10 @@ describe("scoring cases from SCORING.md", () => {
   const flip = scoreReturn(0.2, 0.1, P_FLIP);
   const rental = scoreReturn(0.09, 0.08, P_RENTAL);
 
-  it("scores a 20% flip against a 10% target", () => expect(flip).toBeCloseTo(69.3, 1));
-  it("scores a 9% rental against an 8% target", () => expect(rental).toBeCloseTo(65.8, 1));
-  it("combines them with k = 0.3", () => expect(combineScores(flip, rental, 0.3)).toBeCloseTo(75.4, 1));
-  it("combines them with k = 0", () => expect(combineScores(flip, rental, 0)).toBeCloseTo(69.3, 1));
+  it("scores a 20% flip against a 10% target", () => expect(flip).toBeCloseTo(74.0, 1));
+  it("scores a 9% rental against an 8% target", () => expect(rental).toBeCloseTo(62.6, 1));
+  it("combines them with k = 0.3", () => expect(combineScores(flip, rental, 0.3)).toBeCloseTo(78.9, 1));
+  it("combines them with k = 0", () => expect(combineScores(flip, rental, 0)).toBeCloseTo(74.0, 1));
   it("gives 50 when the return equals the target", () => {
     expect(scoreReturn(0.1, 0.1, P_FLIP)).toBe(50);
     expect(scoreReturn(0.08, 0.08, P_RENTAL)).toBe(50);
@@ -49,13 +49,13 @@ describe("scoring cases from SCORING.md", () => {
     for (const p of [P_FLIP, P_RENTAL]) for (const r of [0, -0.01, -2]) expect(scoreReturn(r, 0.1, p)).toBe(0);
   });
   it("gives the market scores", () => {
-    expect(scoreReturn(0.2, SETTING_FIELDS.flipTypical.value, P_FLIP)).toBeCloseTo(86.7, 1);
-    expect(scoreReturn(0.09, SETTING_FIELDS.rentalTypical.value, P_RENTAL)).toBeCloseTo(76.1, 1);
+    expect(scoreReturn(0.2, SETTING_FIELDS.flipTypical.value, P_FLIP)).toBeCloseTo(92.7, 1);
+    expect(scoreReturn(0.09, SETTING_FIELDS.rentalTypical.value, P_RENTAL)).toBeCloseTo(71.0, 1);
   });
   it("keeps P026 below the line even though its house score is over 50", () => {
-    const { result } = evaluateListing(byId("P026"));
-    expect(result.houseScore).toBeCloseTo(50.6, 1);
-    expect(Math.max(result.flip!.score!, result.rental!.score!)).toBeCloseTo(43.8, 1);
+    const { result } = evaluateListing(byId("P026"), { ...fixtureCosts, k: 1 });
+    expect(result.houseScore).toBeGreaterThan(50);
+    expect(Math.max(result.flip!.score!, result.rental!.score!)).toBeCloseTo(36.5, 1);
     expect(result.meetsATarget).toBe(false);
   });
 });
@@ -96,12 +96,12 @@ describe("rules that must always hold", () => {
     if (result.flip!.maxOffer > 0) {
       const at = evaluateListing(listing, {}, { price: result.flip!.maxOffer }).result;
       expect(at.flip!.return).toBeCloseTo(0.1, 10);
-      expect(at.flip!.score).toBeCloseTo(50, 6);
+      expect(at.flip!.baseScore).toBeCloseTo(50, 6);
     }
     if (result.rental!.maxOffer > 0) {
       const at = evaluateListing(listing, {}, { price: result.rental!.maxOffer }).result;
       expect(at.rental!.return).toBeCloseTo(0.08, 10);
-      expect(at.rental!.score).toBeCloseTo(50, 6);
+      expect(at.rental!.baseScore).toBeCloseTo(50, 6);
     }
   });
 });
@@ -171,11 +171,11 @@ describe("bad and missing inputs", () => {
     const broken: Listing = { ...byId("P021"), id: "P000", listPrice: null };
     const ranked = rankDeals([broken, ...listings].map((l) => evaluateListing(l)));
     expect(ranked.at(-1)).toMatchObject({ rank: null, listing: { id: "P000" } });
-    expect(topDeals(ranked).map((d) => d.listing.id)).toEqual(["P021", "P023", "P004"]);
+    expect(topDeals(ranked).map((d) => d.listing.id)).toEqual(["P023", "P021", "P004"]);
   });
 
   it("shows Needs data, not a crash, for a state we have no figures for", () => {
-    const { result } = evaluateListing({ ...byId("P001"), state: "ZZ" });
+    const { result } = evaluateListing({ ...byId("P001"), state: "ZZ", address: "123 Unknown Street" });
     expect(result).toMatchObject({ flip: null, rental: null, houseScore: null });
   });
 });
