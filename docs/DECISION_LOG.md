@@ -30,9 +30,6 @@ Vercel and Neon Postgres are estimated at $0/month for the sample if both free p
 
 ## If I had one more week
 
-1. **Flag stale listings** so Maya can check availability before spending time on a deal.
-2. **Add Review later** so she can return to properties waiting on a repair estimate or rent check.
-3. **Add reversible dismissal** so she can clear rejected deals once she has a separate place for undecided ones.
-4. Implement loan calculations.
-5. Implement an Admin page.
-6. Implement a search alert using the foundations for the filter system.
+1. Implement loan calculations.
+2. Implement an Admin page.
+3. Implement a search alert using the foundations for the filter system.
