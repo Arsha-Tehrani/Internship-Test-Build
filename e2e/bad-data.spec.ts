@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { answer, answerKey, box, card, expectSaved, idsIn, money, open, openUnfolded, pinned, property, refresh, saveToShortlist, score, summary, test } from "./helpers";
+import { answer, answerKey, card, expectSaved, idsIn, money, open, openUnfolded, pinned, property, refresh, saveToShortlist, score, test } from "./helpers";
 import { DOWN_PORT, GAPS_PORT } from "./support/ports";
 
 /** Two things the seed data and a healthy database never show. See support/local-db.ts. */
@@ -12,10 +12,15 @@ test.describe("when a listing misses a value", () => {
     await open(page, "/");
     await expect(card(page, "P021")).toContainText(money(answer("P021").rentalProfit));
     await expect(card(page, "P023")).toContainText(money(answer("P023").flipProfit));
+    const side = (name: string) => page.getByRole("dialog").locator("section").filter({
+      has: page.getByRole("heading", { level: 3, name, exact: true }),
+    }).last();
     await open(page, "/?preview=P021");
-    await expect(page.getByRole("dialog").getByRole("row", { name: /^Est. profit/ }).getByRole("cell")).toHaveText([/^Needs data$/, new RegExp(money(answer("P021").rentalProfit).replace("$", "\\$"))]);
+    await expect(side("Flip")).toContainText("Needs data");
+    await expect(side("Rental")).toContainText(money(answer("P021").rentalProfit));
     await open(page, "/?preview=P023");
-    await expect(page.getByRole("dialog").getByRole("row", { name: /^Est. profit/ }).getByRole("cell")).toHaveText([money(answer("P023").flipProfit), /^Needs data$/]);
+    await expect(side("Flip")).toContainText(money(answer("P023").flipProfit));
+    await expect(side("Rental")).toContainText("Needs data");
   });
 
   test("a view that needs the missing value puts the house last instead of guessing", async ({ page }) => {
@@ -26,7 +31,7 @@ test.describe("when a listing misses a value", () => {
   });
 
   test("with neither side scored it goes last, unranked and never pinned", async ({ page }) => {
-    await open(page, "/");
+    await openUnfolded(page, "/");
     await expect(page.getByRole("article")).toHaveCount(answerKey.length);
     await expect(card(page, "P004").getByText("Not ranked")).toBeVisible();
     await expect(card(page, "P004")).toContainText("Needs data");
@@ -50,10 +55,11 @@ test.describe("when a listing misses a value", () => {
 
   test("filling in the missing value scores the house, and it is saved", async ({ page }) => {
     await open(page, "/house/P021");
-    await expect(page.getByText("This value is missing. Enter your own to score the house.")).toBeVisible();
-    await box(page, "Resale value").fill(String(property("P021").arv_estimate));
+    await page.getByRole("tab", { name: "Assumptions" }).click();
+    await expect(page.locator("#field-resaleValue")).toContainText("Enter a value to calculate returns.");
+    await page.locator("#field-resaleValue").getByRole("textbox").fill(String(property("P021").arv_estimate));
     await expect(page.getByTestId("house-score")).toHaveText(score(answer("P021").houseScore));
-    await expect(summary(page)).not.toContainText("Needs data");
+    await page.getByRole("button", { name: "Apply changes" }).click();
     await expectSaved(page);
     await refresh(page);
     await expect(page.getByTestId("house-score")).toHaveText(score(answer("P021").houseScore));

@@ -5,6 +5,24 @@ import {
 } from "./helpers";
 
 const FLIP = "Minimum flip ROI";
+const APPRECIATION = "Expected annual appreciation";
+const ALTERNATIVE = "Alternative annual reinvestment return";
+const TOLERANCE = "Strategy decision tolerance";
+const FLIP_P = 0.9583180505978206;
+const RENTAL_P = 2.960909192485572;
+
+// Combined downside returns from scripts/make_expected.py before scoring.
+const flipDown = { P021: 0.29431342797997273, P004: 0.19074157592938593, P026: -0.06101821639351412 };
+const adjusted = (normal: number, downside: number, minimum: number, exponent: number) =>
+  0.8 * scoreFor(normal, minimum, exponent) + 0.2 * scoreFor(downside, minimum, exponent);
+
+async function openAnalysis(page: Page, id: string) {
+  await open(page, `/house/${id}`);
+  await page.getByRole("tab", { name: "Analysis" }).click();
+  await unfold(page);
+  return disclosure(page, "Property score breakdown");
+}
+
 const RENTAL = "Minimum annual rental return";
 
 test("the two minimums come first and everything else is closed", async ({ page }) => {
@@ -17,11 +35,12 @@ test("the two minimums come first and everything else is closed", async ({ page 
   await expect(box(page, "Vacancy")).toBeVisible();
 });
 
-test("the closed page is about one phone screen", async ({ page, isMobile }) => {
+test("the minimums and financial assumptions are reachable on the first phone screen", async ({ page, isMobile }) => {
   test.skip(!isMobile, "Phones only.");
   await open(page, "/settings");
+  await expect(disclosure(page, "Rental expenses").locator("summary")).toBeInViewport();
+  await expect(page.locator("main").getByRole("heading", { level: 2 })).toHaveCount(7);
   const height = await page.locator("main").evaluate((main) => main.firstElementChild!.getBoundingClientRect().height);
-  // 844px of a common phone, with a little scrolling allowed.
   expect(height).toBeLessThan(900);
 });
 
@@ -35,14 +54,14 @@ test("changing a minimum changes the scores and what qualifies, and survives a r
   await refresh(page);
   await expect(box(page, FLIP)).toHaveValue("20%");
   await open(page, "/");
-  await expect(overview(page)).toContainText(`${qualify} qualify`);
-  for (const id of ["P021", "P004", "P026"]) {
+  await expect(overview(page)).toContainText(`${qualify} of 25 available properties qualify`);
+  for (const id of ["P021", "P004", "P026"] as const) {
     const { flipReturn, rentalScore } = answer(id);
-    const flip = scoreFor(flipReturn, 0.2, 0.77);
+    const flip = adjusted(flipReturn, flipDown[id], 0.2, FLIP_P);
     const [high, low] = [Math.max(flip, rentalScore), Math.min(flip, rentalScore)];
-    await openUnfolded(page, `/house/${id}`);
-    await expect(page.getByTestId("house-score")).toHaveText(score(high + (0.3 * (100 - high) * low) / 100));
-    await expect(measure(disclosure(page, "How the score works"), "Flip score")).toHaveText(score(flip));
+    const how = await openAnalysis(page, id);
+    await expect(how).toContainText(`Combined house score · ${(high + (0.3 * (100 - high) * low) / 100).toFixed(2)}`);
+    await expect(measure(how, "Flip adjusted")).toHaveText(flip.toFixed(2));
   }
 });
 
@@ -73,17 +92,51 @@ test("market benchmarks change the market score and never the ranking", async ({
   await openUnfolded(page, "/settings");
   await box(page, "Typical flip return").fill("20");
   await expectSaved(page);
-  await openUnfolded(page, "/house/P004");
-  await expect(measure(disclosure(page, "Compared with the market"), "Flip market score")).toHaveText(score(scoreFor(answer("P004").flipReturn, 0.2, 0.77)));
-  await expect(measure(disclosure(page, "How the score works"), "Flip score")).toHaveText(score(answer("P004").flipScore));
+  await openAnalysis(page, "P004");
+  await expect(measure(disclosure(page, "Market comparison"), "Flip market score")).toHaveText(score(scoreFor(answer("P004").flipReturn, 0.2, FLIP_P)));
+  await expect(measure(disclosure(page, "Property score breakdown"), "Flip adjusted")).toHaveText(answer("P004").flipScore.toFixed(2));
   await open(page, "/");
-  await expectIds(pinned(page), ["P021", "P023", "P004"]);
+  await expectIds(pinned(page), ["P023", "P021", "P004"]);
+});
+
+test("recommendation settings persist and change strategy independently of ranking", async ({ page }) => {
+  await openUnfolded(page, "/");
+  const order = await idsIn(page);
+  await expect(card(page, "P021")).toContainText("Both competitive");
+  for (const [setting, value, expected] of [
+    [APPRECIATION, "8", "Rental preferred"],
+    [ALTERNATIVE, "20", "Flip preferred"],
+    [TOLERANCE, "5", "Both competitive"],
+  ]) {
+    await openUnfolded(page, "/settings");
+    await box(page, setting).fill(value);
+    await expectSaved(page);
+    await openUnfolded(page, "/");
+    await expect(card(page, "P021")).toContainText(expected);
+    await expect(cardScore(page, "P021")).toHaveText(score(answer("P021").houseScore));
+    await expect(overview(page)).toContainText("12 of 25 available properties qualify");
+    await expectIds(page, order);
+  }
+  await openUnfolded(page, "/settings");
+  await expect(box(page, APPRECIATION)).toHaveValue("8%");
+  await expect(box(page, ALTERNATIVE)).toHaveValue("20%");
+  await expect(box(page, TOLERANCE)).toHaveValue("5%");
+  await box(page, APPRECIATION).fill("-2");
+  await box(page, APPRECIATION).blur();
+  await expect(box(page, APPRECIATION)).toHaveValue("-2%");
+  await page.getByRole("button", { name: "Restore all defaults" }).click();
+  await expectSaved(page);
+  await refresh(page);
+  await unfold(page);
+  await expect(box(page, APPRECIATION)).toHaveValue("3%");
+  await expect(box(page, ALTERNATIVE)).toHaveValue("10%");
+  await expect(box(page, TOLERANCE)).toHaveValue("2%");
 });
 
 test("a warning level changes the flags and nothing else", async ({ page }) => {
   await open(page, "/");
   const before = await idsIn(page);
-  await expect(card(page, "P004")).not.toContainText("to verify");
+  await expect(card(page, "P004")).not.toContainText("Unusually high flip return");
   await openUnfolded(page, "/settings");
   await box(page, "Flip warning level").fill("30");
   await expectSaved(page);
@@ -91,9 +144,9 @@ test("a warning level changes the flags and nothing else", async ({ page }) => {
   await unfold(page);
   await expect(box(page, "Flip warning level")).toHaveValue("30%");
   await open(page, "/");
-  await expect(card(page, "P004")).toContainText("1 to verify");
+  await expect(card(page, "P004")).toContainText("Unusually high flip return");
   expect(await idsIn(page)).toEqual(before);
-  await expect(overview(page)).toContainText("12 qualify");
+  await expect(overview(page)).toContainText("12 of 25 available properties qualify");
   await expect(cardScore(page, "P004")).toHaveText(score(answer("P004").houseScore));
   await open(page, "/house/P004");
   await expect(page.getByRole("region", { name: "Verify first" })).toContainText("37.5% is over your 30% warning level");
@@ -127,7 +180,10 @@ test("one setting can be reset, and it stays reset", async ({ page }) => {
 
 test("restoring every default works, stays, and leaves house changes alone", async ({ page }) => {
   await open(page, "/house/P021");
+  await page.getByRole("tab", { name: "Assumptions" }).click();
+  await unfold(page);
   await box(page, "Repairs").fill("50000");
+  await page.getByRole("button", { name: "Apply changes" }).click();
   await expectSaved(page);
   await openUnfolded(page, "/settings");
   const restore = page.getByRole("button", { name: "Restore all defaults" });
@@ -143,6 +199,8 @@ test("restoring every default works, stays, and leaves house changes alone", asy
   await expect(box(page, RENTAL)).toHaveValue("8%");
   await expect(box(page, "Insurance, Texas")).toHaveValue("$4,582");
   await open(page, "/house/P021");
+  await page.getByRole("tab", { name: "Assumptions" }).click();
+  await unfold(page);
   await expect(box(page, "Repairs")).toHaveValue("$50,000");
 });
 
@@ -160,7 +218,7 @@ test("undo brings the settings back after a full reset", async ({ page }) => {
 test("every setting explains itself, with its default and a source or 'Our assumption'", async ({ page }) => {
   await openUnfolded(page, "/settings");
   const names = [
-    FLIP, RENTAL, "How much a backup plan matters", "Buying costs", "Selling costs", "Holding time", "Utilities while holding", "Vacancy", "Management",
+    FLIP, RENTAL, APPRECIATION, ALTERNATIVE, TOLERANCE, "How much a backup plan matters", "Buying costs", "Selling costs", "Holding time", "Utilities while holding", "Vacancy", "Management",
     "Maintenance", "Property tax, Texas", "Insurance, Texas", "Flip warning level", "Rental warning level", "Typical flip return", "Typical rental return",
   ];
   await expect(page.getByRole("textbox")).toHaveCount(names.length);
@@ -201,8 +259,8 @@ test("the two curve values are shown and explained but start locked", async ({ p
   await openUnfolded(page, "/settings");
   const model = scoringModel(page);
   await expect(curveLock(page)).toBeChecked();
-  await expect(measure(model, "Flip sensitivity")).toHaveText("Locked at 0.77");
-  await expect(measure(model, "Rental sensitivity")).toHaveText("Locked at 3.7");
+  await expect(measure(model, "Flip sensitivity")).toHaveText(`Locked at ${FLIP_P}`);
+  await expect(measure(model, "Rental sensitivity")).toHaveText(`Locked at ${RENTAL_P}`);
   // Only the backup plan can be typed in, and only the chart has a slider.
   await expect(model.getByRole("textbox")).toHaveCount(1);
   await expect(model.getByRole("slider")).toHaveCount(1);
@@ -269,20 +327,21 @@ test("unlocked curves change the scores but not what qualifies, and lock again i
   await expect(areYouSure(page)).toHaveCount(0);
   await expect(measure(model, "Flip sensitivity")).toHaveText("Locked at 1.5");
   await expect(measure(model, "Rental sensitivity")).toHaveText("Locked at 2");
-  await expect(model.getByText("Changed. Default: 0.77")).toBeVisible();
+  await expect(model.getByText(`Changed. Default: ${FLIP_P}`)).toBeVisible();
   await expect(model.locator("summary").first()).toContainText("2 changed");
   await expectSaved(page);
 
   // Saved, and worked out by the test itself with the formula in SCORING.md.
   const { flipReturn, rentalReturn } = answer("P004");
-  const flip = scoreFor(flipReturn, 0.1, 1.5), rental = scoreFor(rentalReturn, 0.08, 2);
+  const flip = adjusted(flipReturn, flipDown.P004, 0.1, 1.5);
+  const rental = adjusted(rentalReturn, 0.05868476581769043, 0.08, 2);
   const [high, low] = [Math.max(flip, rental), Math.min(flip, rental)];
-  await openUnfolded(page, "/house/P004");
-  const how = disclosure(page, "How the score works");
-  await expect(measure(how, "Flip score")).toHaveText(score(flip));
-  await expect(measure(how, "Rental score")).toHaveText(score(rental));
-  await expect(measure(how, "House score")).toHaveText(score(high + (0.3 * (100 - high) * low) / 100));
-  await expect(how).toContainText("These scores use the curves you changed in Settings.");
+  const how = await openAnalysis(page, "P004");
+  await expect(measure(how, "Flip adjusted")).toHaveText(flip.toFixed(2));
+  await expect(measure(how, "Rental adjusted")).toHaveText(rental.toFixed(2));
+  await expect(how).toContainText(`Combined house score · ${(high + (0.3 * (100 - high) * low) / 100).toFixed(2)}`);
+  await expect(how).toContainText("exponent 1.5");
+  await expect(how).toContainText("exponent 2");
 });
 
 test("leaving the page or a refresh locks the curves again and keeps the values", async ({ page }) => {
@@ -313,31 +372,33 @@ test("a curve value that would break the scores is refused, and reset brings our
     await expect(flip.getByRole("alert")).toHaveText(problem);
   }
   await box(page, "Flip sensitivity").blur();
-  await expect(box(page, "Flip sensitivity")).toHaveValue("0.77");
+  await expect(box(page, "Flip sensitivity")).toHaveValue(String(FLIP_P));
   await box(page, "Flip sensitivity").fill("1.2");
   await flip.getByRole("button", { name: "Reset Flip sensitivity" }).click();
-  await expect(box(page, "Flip sensitivity")).toHaveValue("0.77");
+  await expect(box(page, "Flip sensitivity")).toHaveValue(String(FLIP_P));
 
   // Restoring everything works while locked too, because it only goes back to our values.
   await box(page, "Rental sensitivity").fill("5");
   await curveLock(page).click();
   await page.getByRole("button", { name: "Restore all defaults" }).click();
-  await expect(measure(scoringModel(page), "Rental sensitivity")).toHaveText("Locked at 3.7");
+  await expect(measure(scoringModel(page), "Rental sensitivity")).toHaveText(`Locked at ${RENTAL_P}`);
 });
 
 test("the score chart reads out real scores, by keyboard, pointer and table", async ({ page, isMobile }) => {
   await openUnfolded(page, "/settings");
   const model = disclosure(page, "Scoring model");
   const slider = model.getByRole("slider");
-  const says = (ratio: number) => [`scores ${score(scoreFor(ratio, 1, 0.77))}`, `scores ${score(scoreFor(ratio, 1, 3.7))}`];
+  const says = (ratio: number) => [`scores ${score(scoreFor(ratio, 1, FLIP_P))}`, `scores ${score(scoreFor(ratio, 1, RENTAL_P))}`];
   await slider.fill("1");
   await expect(model.getByText(/^scores/)).toHaveText(["scores 50", "scores 50"]);
   await slider.press("ArrowRight");
   await expect(model.getByText(/^scores/)).toHaveText(says(1.05));
   await slider.fill("2");
   await expect(model.getByText(/^scores/)).toHaveText(says(2));
-  await expect(slider).toHaveAttribute("aria-valuetext", "2× your minimum. Flip score 69, Rental score 99");
+  await expect(slider).toHaveAttribute("aria-valuetext", "2× your minimum. Flip score 74, Rental score 99");
   await expect(model.getByRole("row", { name: /^Your minimum/ }).getByRole("cell")).toHaveText(["50", "50"]);
+  await expect(model.getByRole("row", { name: /^3\.5× your minimum/ }).getByRole("cell").first()).toHaveText("90");
+  await expect(model.getByRole("row", { name: /^1\.5× your minimum/ }).getByRole("cell").last()).toHaveText("90");
   if (!isMobile) {
     await model.getByRole("img", { name: /^Line chart/ }).hover();
     await expect(slider).not.toHaveValue("2");
@@ -352,7 +413,7 @@ test("a link to a row opens it", async ({ page }) => {
   await open(page, "/settings#scoring");
   await expect(disclosure(page, "Scoring model")).toHaveAttribute("open");
   await expect(disclosure(page, "Scoring model").locator("summary").first()).toBeInViewport();
-  await openUnfolded(page, "/house/P021");
+  await openAnalysis(page, "P021");
   await page.getByRole("link", { name: "See the score curves in Settings" }).click();
   await expect(disclosure(page, "Scoring model")).toHaveAttribute("open");
 });

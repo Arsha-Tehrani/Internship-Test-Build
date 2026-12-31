@@ -1,5 +1,14 @@
 import { expect } from "vitest";
-import type { DealResult } from ".";
+import type { DealResult, SettingsChanges } from ".";
+
+// Keep the independent Python answer keys reproducible when regional estimates change.
+export const fixtureCosts: SettingsChanges = {
+  "taxRate.TX": 0.014, "insurance.TX": 4582,
+  "taxRate.GA": 0.0079, "insurance.GA": 2301,
+  "taxRate.TN": 0.0049, "insurance.TN": 3198,
+  "taxRate.IN": 0.0076, "insurance.IN": 2869,
+  "taxRate.MO": 0.0089, "insurance.MO": 3783,
+};
 
 /** One house in an answer key made by scripts/make_expected.py. null means "Needs data" or "never". */
 export interface Answer {

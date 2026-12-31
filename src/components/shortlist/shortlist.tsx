@@ -10,7 +10,8 @@ import { Profit } from "@/components/app/profit";
 import { SIDE_TEXT } from "@/components/app/side-text";
 import { Message, PageHeader } from "@/components/app/states";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { SIDES, type RankedDeal } from "@/lib/deal";
+import { priceDifference, Recommendation } from "@/components/compare/recommendation";
+import { formatMoney, SIDES, type RankedDeal } from "@/lib/deal";
 import { cn } from "@/lib/utils";
 import { chosenAfterRemoval, currentPicks, MAX_COMPARE, MIN_COMPARE, togglePick } from "./picks";
 
@@ -49,7 +50,7 @@ export function Shortlist() {
 
   return (
     <>
-      <PageHeader title="Shortlist">Houses you saved, best first.</PageHeader>
+      <PageHeader title="Shortlist">Saved houses, ordered by overall rank. Select two or three to compare.</PageHeader>
       <p role="status" className="sr-only">
         {removed}
       </p>
@@ -110,19 +111,19 @@ function SavedHouse({ deal, canCompare, picked, full, refused, onToggle, onRemov
   const { listing, result, resolved, flags } = deal;
   const blocked = full && !picked;
   return (
-    <li className="px-4 py-2">
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
-        <div className="min-w-0 flex-1 basis-44">
+    <li className={cn("px-4 py-4 motion-safe:transition-colors motion-safe:duration-200 sm:px-5", picked && canCompare && "bg-primary/[0.025]")}>
+      <div className="grid items-start gap-x-6 gap-y-3 md:grid-cols-2 lg:grid-cols-[1fr_1fr_14rem]">
+        <div className="min-w-0">
           <h3>
             <Link
-              href={`/house/${listing.id}`}
+              href={`/house/${listing.id}?from=shortlist`}
               className="inline-flex min-h-11 items-center rounded font-semibold text-primary underline-offset-4 hover:underline outline-none focus-visible:ring-3 focus-visible:ring-ring"
             >
               {listing.address}
             </Link>
           </h3>
           <p className="-mt-2 text-sm text-muted-foreground">
-            {listing.city}, {listing.state}
+            {listing.city}, {listing.state} · {deal.rank == null ? "Unranked" : `Overall #${deal.rank}`}
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
             <LabelBadge label={result.label} />
@@ -131,18 +132,27 @@ function SavedHouse({ deal, canCompare, picked, full, refused, onToggle, onRemov
             {resolved.adjusted && <AdjustedBadge />}
           </div>
         </div>
-        <dl className="flex w-full gap-6 sm:w-auto">
+        <dl className="grid grid-cols-2 gap-3 md:pt-2">
+          <div>
+            <dt className="text-xs text-muted-foreground">Asking price</dt>
+            <dd className="font-semibold tabular-nums">{formatMoney(listing.listPrice)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Assumed purchase price</dt>
+            <dd className="font-semibold tabular-nums">{formatMoney(resolved.inputs.price)}</dd>
+            <dd className="text-xs text-muted-foreground">{priceDifference(deal)}</dd>
+          </div>
           {SIDES.map((side) => {
             const found = result[side];
             return (
               <div key={side}>
-                <dt className="text-xs text-muted-foreground">{SIDE_TEXT[side].profit}</dt>
+                <dt className="text-xs text-muted-foreground">{SIDE_TEXT[side].profit} · {side === "flip" ? "project" : "annual"}</dt>
                 <dd className="font-semibold tabular-nums">
                   {found ? (
                     <>
                       <Profit value={found.profit} />
                       <span className="text-xs font-normal text-muted-foreground">{SIDE_TEXT[side].per}</span>
-                      <Rate value={found.return} qualified={found.qualified} className="ml-2 text-sm font-medium" />
+                      <Rate value={found.return} qualified={found.qualified} className="mt-0.5 flex text-sm font-medium" />
                     </>
                   ) : (
                     "Needs data"
@@ -152,7 +162,10 @@ function SavedHouse({ deal, canCompare, picked, full, refused, onToggle, onRemov
             );
           })}
         </dl>
-        <div className="flex w-full items-center justify-between gap-2 sm:w-auto">
+        <div className="md:col-span-2 lg:col-span-1 lg:pt-2">
+          <Recommendation deal={deal} />
+        </div>
+        <div className="flex items-center justify-between gap-2 border-t pt-1 md:col-span-2 md:justify-end lg:col-span-3">
           {canCompare && (
             <label className={cn("flex min-h-11 cursor-pointer items-center gap-2.5 pr-3 font-medium", blocked && "text-muted-foreground")}>
               <input
@@ -165,7 +178,7 @@ function SavedHouse({ deal, canCompare, picked, full, refused, onToggle, onRemov
               Compare<span className="sr-only"> {listing.address}</span>
             </label>
           )}
-          <Button variant="ghost" className="ml-auto" onClick={onRemove} aria-label={`Remove ${listing.address}`}>
+          <Button variant="ghost" className="min-h-11" onClick={onRemove} aria-label={`Remove ${listing.address}`}>
             <X aria-hidden /> Remove
           </Button>
         </div>

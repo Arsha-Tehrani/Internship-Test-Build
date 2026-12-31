@@ -22,11 +22,12 @@ export function SettingRow({ name, children }: { name: SettingKey; children?: Re
   const { input, problem, stopTyping } = useTypedValue({
     field, value, onChange: (next) => setSetting(name, next), onReset: () => resetSettings([name]),
   });
-  const unit = field.per ?? (field.unit === "months" ? "months" : null);
+  const exponent = name === "flipCurve" || name === "rentalCurve";
+  const unit = name === "tolerance" ? "percentage points" : field.per ?? (field.unit === "months" ? "months" : null);
 
   return (
     <div role="group" aria-labelledby={`${id}-label`} className="py-1.5">
-      <div className="flex items-center gap-1">
+      <div className={cn("flex items-center gap-1", exponent && "flex-wrap")}>
         <div className="min-w-0 flex-1">
           <label id={`${id}-label`} htmlFor={id} className="font-medium">
             {field.label}
@@ -47,7 +48,8 @@ export function SettingRow({ name, children }: { name: SettingKey; children?: Re
         <Input
           {...input}
           id={id}
-          className={cn("w-24 shrink-0 bg-card text-right font-medium tabular-nums", changed && "border-changed")}
+          inputMode={field.min < 0 ? "text" : input.inputMode}
+          className={cn("shrink-0 bg-card text-right font-medium tabular-nums", exponent ? "w-full sm:w-56" : "w-24", changed && "border-changed")}
           aria-describedby={problem ? `${id}-problem` : changed ? `${id}-changed` : undefined}
         />
       </div>
@@ -57,8 +59,8 @@ export function SettingRow({ name, children }: { name: SettingKey; children?: Re
         </p>
       )}
       {changed && (
-        <div className="flex items-center justify-between gap-2">
-          <p id={`${id}-changed`} className="flex items-center gap-1 text-sm text-changed">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p id={`${id}-changed`} className="flex flex-wrap items-center gap-1 text-sm text-changed">
             <Pencil aria-hidden className="size-3.5" /> Changed. Default: {inputText(field, field.value)}
           </p>
           <Button

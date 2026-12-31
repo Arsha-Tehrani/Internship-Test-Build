@@ -6,5 +6,5 @@ const FLOAT_ERROR = 1e-12;
 
 /** The one rule for what qualifies: the unrounded return is at least the minimum. No score is involved. */
 export function qualifies(returnRate: number | null, minimum: number): boolean {
-  return returnRate !== null && Number.isFinite(returnRate) && returnRate >= minimum - FLOAT_ERROR;
+  return Number.isFinite(minimum) && minimum > 0 && returnRate !== null && Number.isFinite(returnRate) && returnRate >= minimum - FLOAT_ERROR;
 }

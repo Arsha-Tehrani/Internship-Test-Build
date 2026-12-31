@@ -1,149 +1,93 @@
 # Deal Ranker
 
-Ranks houses by how good a deal they are, so an investor who both flips and rents knows where to look first.
+Deal Ranker helps a real estate investor choose three properties to investigate and decide whether selling or renting after renovation looks more attractive.
 
 **Live URL:** https://internshipbuild.vercel.app
+
 **Track:** 1, Investor Marketplace
+
 **Video walkthrough:**
 
 ## The problem
 
-Maya flips some houses and rents out others. About 40 listings arrive a week and she has 10 minutes to pick 3. She needs to know where to look first within 30 seconds, often on her phone, and she needs to trust the numbers.
+Maya has ten minutes to review about 40 listings each week, often on her phone. She needs to spot promising deals quickly and see which assumptions could change the outcome.
 
 ## What I built
 
-1. **Deals** (`/`): how many houses qualify, then the 3 to look at first, then the rest in short rows. Switch between Both, Flip and Rental. Filter by city, price, beds, type and the cash she has.
-2. **Quick preview**: tap a house to see flip next to rental and what to verify, without losing her place in the list.
-3. **House** (`/house/P021`): both options side by side, the highest price that still qualifies, a stress test, and the math line by line. Every estimate has a slider and a text box.
-4. **Settings** (`/settings`): her minimum returns first. Every average we use is one tap away, with its source or "Our assumption".
-5. **Shortlist** and **Compare** (`/shortlist`, `/compare`): saved houses, up to 3 side by side.
-
-Start on Deals, tap the first house, open the full analysis, and move the repairs slider.
-
-The app ranks deals and says which option is stronger. It does not tell her to flip or to rent.
+1. Open **Deals** and scan the qualifying picks. Switch between Both, Flip and Rental or set available cash to narrow the list.
+2. Tap a property for a quick preview. Open **Overview** for profit, return, cash required and a recommendation. In **Analysis**, inspect the calculation, downside case and maximum qualifying purchase price.
+3. In **Assumptions**, try a lower purchase price or higher repair budget. **Discard changes** restores applied values. **Apply changes** updates rankings and saves the adjustments. To remove saved adjustments, select **Reset property** and apply the reset.
+4. Save promising properties to **Shortlist** and compare two or three. Use **Settings** to change minimum returns and shared assumptions.
 
 ## Key decisions
 
-See the [scoring model](docs/SCORING.md), the [product spec](docs/SPEC.md) and the [build notes](docs/BUILD_NOTES.md).
+- **Qualification comes first.** Compare unrounded project ROI with 10% or annual rental cash-on-cash return with 8% by default. Either affordable strategy can qualify in Both mode.
+- **Ranking rewards resilience.** Each strategy gets 80% of its normal score and 20% of its combined downside score. Both mode adds limited credit for an affordable backup.
+- **Selling versus holding is a separate choice.** When both qualify, compare annual net rent on realizable equity plus appreciation with the annual return from reinvesting sale proceeds.
 
-1. **One score, two ways to earn it.** The house score is the better of flip and rental, plus some credit for a backup plan. A weak backup never lowers it.
-2. **Qualifying and ranking are separate.** A house qualifies when a return reaches her minimum. The score only decides the order, so two near misses never pass for a good deal.
-3. **Money first, score small.** Profit, return and cash needed lead everywhere. The score is there to explain the order.
-4. **A change on a house beats Settings, and Settings beats our default.** Only changed values are stored, so a reset falls back correctly.
+See the [decision log](docs/DECISION_LOG.md), [product spec and financial formulas](docs/SPEC.md), [score derivation and worked examples](docs/SCORING.md), [geographic sources and years](docs/GEOGRAPHY.md) and [build decisions and history](docs/BUILD_NOTES.md).
 
 ## Architecture
 
-- **Next.js** (App Router) and strict **TypeScript**, with **Tailwind** and **shadcn/ui**
-- **Neon Postgres** with **Drizzle**, and **Zod** checks on every write
-- **Vercel** for hosting
+Next.js App Router and strict TypeScript share the same calculation engine across views. Tailwind and shadcn/ui provide the interface. Neon Postgres and Drizzle store the listings and per-visitor data. Zod validates writes. A visitor cookie keeps reviewers' changes separate without a login.
 
 ```
-src/lib/deal/      the math: plain TypeScript, no React, database or network
-src/lib/data/      reading and saving, visitor cookie, input checks
-src/db/            tables, migrations, seed
-src/app/           pages and the save API
-src/components/    app/ is shared, then one folder per page
+src/lib/deal/      financial calculations, input resolution, ranking and recommendations
+src/lib/data/      persistence, visitor identity and validation
+src/db/            schema and migrations
+src/app/           pages and save API
+src/components/    shared controls and page components
 ```
 
-The server loads the 30 houses and the visitor's own changes once. After that all the math runs in the browser, so results are instant. Changes save about half a second after the last edit, and are kept in the browser until the server confirms them.
-
-**Cost:** meant to fit the free plans of Vercel and Neon at this scale. Check the current limits before relying on that.
+The server loads the listings and visitor changes. The browser recalculates previews locally. Only applied property changes enter the save queue. Pending writes have browser-local recovery until confirmed by the server.
 
 ## Running locally
 
-You need Node 22 or newer and a Neon Postgres database.
+Use Node.js 22 or newer, npm and a Neon development database. In a shell with `cp` available, run
 
 ```bash
 git clone https://github.com/Arsha-Tehrani/Internship-Test-Build
 cd Internship-Test-Build
-npm install
-cp .env.example .env.local   # then fill in DATABASE_URL
+npm ci
+cp .env.example .env.local
+```
+
+Set the server-only `DATABASE_URL` in `.env.local` to the development connection string. Then initialize the database and open [localhost:3000](http://localhost:3000).
+
+```bash
 npm run db:migrate
-npm run db:seed              # safe to run again, never touches visitor data
+npm run db:seed
 npm run dev
 ```
-
-| Variable | What it is |
-| --- | --- |
-| `DATABASE_URL` | Neon Postgres connection string. Server only. |
-
-## Formulas
-
-```
-buying costs   = price x buying rate
-holding costs  = months x (price x tax rate / 12 + insurance / 12 + utilities)
-selling costs  = resale value x selling rate
-
-flip cash in   = price + repairs + buying costs + holding costs
-flip profit    = resale value - selling costs - flip cash in
-flip return    = flip profit / flip cash in
-
-rental cash in = price + repairs + buying costs
-rental profit  = yearly rent - vacancy - management - maintenance - tax - insurance
-rental return  = rental profit / rental cash in
-
-score          = 100 x (1 - 0.5 ^ ((return / minimum) ^ p))    p = 0.77 flip, 3.7 rental
-house score    = high + k x (100 - high) x low / 100
-```
-
-A return of zero or less scores 0. A house qualifies when either unrounded return reaches its minimum. The market score is the same formula with a national typical instead of the minimum, and never affects the ranking.
-
-## Assumptions
-
-| Setting | Default | Basis |
-| --- | --- | --- |
-| Buying costs | 1.5% of price | [About 1% before lender fees](https://themortgagereports.com/137639/closing-costs-by-state), rounded up |
-| Selling costs | 7.5% of resale value | [5.46% commission](https://listwithclever.com/research/how-much-does-it-cost-to-sell-a-house/) plus [1.81% closing costs](https://www.bankrate.com/mortgages/closing-costs-for-sellers), rounded up |
-| Holding time | 5 months | [151 days on average](https://www.attomdata.com/news/market-trends/flipping/q3-2026-home-flipping-report/) |
-| Utilities while holding | $250 a month | Our assumption |
-| Vacancy | 7.6% of rent | [National rate, Q3 2026](https://fred.stlouisfed.org/graph/?g=1slOZ) |
-| Management | 8.5% of collected rent | [8.49% average](https://www.baselane.com/resources/property-management-fee-statistics) |
-| Maintenance | 12% of rent | [About 11.4% in a 2026 study](https://www.landlordstudio.com/blog/rental-property-maintenance-costs-by-state), rounded up |
-| Minimum flip ROI, minimum annual rental return | 10%, 8% | Our assumption |
-| k, how much a backup plan matters | 0.3 | Our assumption |
-| Warning levels, flip and rental | 40%, 11% | Our assumption |
-| Typical flip return | 5% | Our assumption |
-| Typical rental return | 7.4% | [Average cap rate, Q3 2026](https://www.credaily.com/briefs/single-family-rental-cap-rates-hit-7-4-as-rents-pick-up/) |
-
-| State | [Property tax](https://www.redfin.com/blog/?p=106028) | [Insurance a year](https://www.insurance.com/home-and-renters-insurance/states-where-home-insurance-got-cheaper/) |
-| --- | --- | --- |
-| TX | 1.40% | $4,582 |
-| GA | 0.79% | $2,301 |
-| TN | 0.49% | $3,198 |
-| IN | 0.76% | $2,869 |
-| MO | 0.89% | [$3,783](https://www.insurance.com/home-and-renters-insurance/home-insurance-unaffordable-states/) |
-
-The p values and the stress test percentages are also judgment calls. The p values are locked in Settings, and unlocking them asks first.
 
 ## Tests
 
 ```bash
 npm run lint
 npm run typecheck
-npm test                     # math, saving and database tests
+npm test
 npx playwright install chromium webkit
-npm run build && npm run test:e2e   # about 2 minutes
-npm run test:e2e:neon        # the same, on the development database in .env.local
-npm run test:e2e:live        # the same, on the deployed site
+npm run build
+npm run test:e2e
 ```
 
-- **Math:** all 30 listings match `data/expected-results.json`, which separate Python code produced (`scripts/make_expected.py`).
-- **Samples:** 300 invented houses in `data/samples/1`: great, good, average, weak, losing, suspicious and broken ones. Every number is checked against the same Python answer key, and the pages are tested with all of them loaded. A sample is made once and kept. `python scripts/make_sample.py 2` adds a new one, and the tests then run on both. They never go into the real database.
-- **Database:** run on a real Postgres inside the test process. No credentials needed.
-- **Browser:** run against a production build on desktop Chrome, iPhone (WebKit) and Android (Chromium), with a local stand-in for Neon, so it needs no credentials and leaves nothing behind.
-- **Browser, on Neon:** the same tests on the real development database. At the end it deletes what its own test visitors saved, and nothing else. Run it before a release. It refuses to start if `DATABASE_URL` is the live site's database.
-- **Browser, live:** the same tests on the deployed site, with the same cleanup. Needs `LIVE_DATABASE_URL`. Run it after a deploy.
-- **Regressions:** `e2e/regressions.spec.ts` covers mistakes that once got past every test. Each one was checked by putting the mistake back and watching the test fail.
+Vitest covers the calculation engine, input handling and persistence, including in-process Postgres tests. The supplied listings and synthetic samples provide repeatable cases. Playwright uses the production build with a local Neon stand-in, desktop Chromium and mobile browser profiles. Run one browser suite at a time.
+
+For authorized integration checks, `npm run test:e2e:neon` targets the development database. After deployment, `npm run test:e2e:live` targets the live URL and requires the matching `LIVE_DATABASE_URL` for cleanup. These suites write data for isolated test visitors. Keep credentials out of source control.
+
+## Deployment
+
+Use the existing Vercel project with the Next.js build command `npm run build`. Configure server-side `DATABASE_URL` separately for preview and production. Confirm the target schema and listings are present before releasing. Seed only a new, empty environment. Deploy through the existing connected repository workflow and verify the live URL, including a save and refresh with a fresh visitor.
+
+Estimated hosting cost at sample scale is $0/month if eligible for the Vercel and Neon free plans and within their limits.
 
 ## AI usage
 
-To be added: the AI log and the exported AI history.
+The [AI log](docs/AI_LOG.md) summarizes the tools, prompts, mistakes and verification. The [build notes](docs/BUILD_NOTES.md) record earlier iterations. Full interaction histories remain separate submission materials.
 
 ## Known limitations
 
-- **No login.** Each browser gets a random id in a cookie. Clearing cookies loses the changes, and they don't follow her to another device.
-- **Not tested on a real phone.** The iPhone tests use Playwright's WebKit, which is close to Safari but not the same.
-- **Tax and insurance are for ordinary homeowners.** Investors usually miss homestead tax breaks, and empty houses under repair often cost more to insure. Figures are per state, not per city, and tax is applied to the purchase price.
-- **No loans or income tax.** All profit is before both.
-- **An unknown house** shows a clear message, but the server answers 200 instead of 404.
-- **The 30 listings are sample data.** There is no live feed.
+- Clearing the visitor cookie loses access to saved changes. There is no cross-device account.
+- The 30 supplied listings are a snapshot. Statewide homeowner tax and insurance estimates can differ from actual investor expenses.
+- The model assumes cash purchases and excludes income tax. Flip ROI covers a project. Annual rental cash flow excludes appreciation. The hold comparison is a simplified estimate with no multiyear exit forecast.
+- Browser emulation leaves physical-device behavior unverified.

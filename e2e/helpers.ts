@@ -98,10 +98,10 @@ export const shortlistButton = (page: Page, id: string) =>
   page.getByRole("button", { name: `Shortlist ${property(id).address}`, exact: true });
 
 /** The featured houses that qualify, and the ones shown instead when too few do. */
-export const pinned = (page: Page) => page.getByRole("region", { name: /^(Look at|The best)/ });
+export const pinned = (page: Page) => page.getByRole("region", { name: /^Top qualifying/ });
 export const closest = (page: Page) => page.getByRole("region", { name: /^(Closest to qualifying|No available house qualifies)/ });
-export const aboveLine = (page: Page) => page.getByRole("region", { name: /^(More that qualify|Qualified)/ });
-export const belowLine = (page: Page) => page.getByRole("region", { name: /^Below minimum/ });
+export const aboveLine = (page: Page) => page.getByRole("region", { name: /^More qualifying/ });
+export const belowLine = (page: Page) => page.locator("details").filter({ has: page.locator("#below") });
 export const strategy = (page: Page, name: "Both" | "Flip" | "Rental") => page.getByRole("radiogroup", { name: "Strategy" }).getByRole("radio", { name });
 export const overview = (page: Page) => page.getByTestId("overview");
 
@@ -111,7 +111,7 @@ export const openPreview = (page: Page, id: string) => card(page, id).getByRole(
 
 /** House ids in the order they appear. */
 export const idsIn = (area: Page | Locator) =>
-  area.getByRole("article").getByRole("link").evaluateAll((links) => links.map((a) => a.getAttribute("href")?.split("/").pop() ?? ""));
+  area.getByRole("article").getByRole("link").evaluateAll((links) => links.map((a) => a.getAttribute("href")?.split("?")[0].split("/").pop() ?? ""));
 export const expectIds = (area: Page | Locator, ids: string[]) => expect.poll(() => idsIn(area)).toEqual(ids);
 
 /** On a phone the filters are behind a button. */
@@ -130,7 +130,7 @@ export const measure = (area: Locator, name: string) =>
   area.getByRole("term").filter({ hasText: new RegExp(`^${name}$`) }).locator("..").getByRole("definition").first();
 
 export async function saveToShortlist(page: Page, ids: string[]) {
-  await open(page, "/");
+  await openUnfolded(page, "/");
   for (const id of ids) {
     await shortlistButton(page, id).click();
     await expect(shortlistButton(page, id)).toHaveAttribute("aria-pressed", "true");

@@ -40,7 +40,7 @@ const SOURCES = {
   baselane: { name: "Average management fee", url: "https://www.baselane.com/resources/property-management-fee-statistics" },
   landlordStudio: { name: "2026 landlord study", url: "https://www.landlordstudio.com/blog/rental-property-maintenance-costs-by-state" },
   capRate: { name: "Average cap rate, Q3 2026", url: "https://www.credaily.com/briefs/single-family-rental-cap-rates-hit-7-4-as-rents-pick-up/" },
-  redfin: { name: "Property tax rate by state", url: "https://www.redfin.com/blog/?p=106028" },
+  redfin: { name: "Property tax rate by state", url: "https://www.redfin.com/blog/property-taxes-by-state/" },
   insurance: { name: "Home insurance by state", url: "https://www.insurance.com/home-and-renters-insurance/states-where-home-insurance-got-cheaper/" },
   insuranceMO: { name: "Home insurance by state", url: "https://www.insurance.com/home-and-renters-insurance/home-insurance-unaffordable-states/" },
 } satisfies Record<string, Source>;
@@ -50,6 +50,18 @@ export const STATE_NAMES: Record<StateCode, string> = {
 };
 
 const GLOBAL_FIELDS: Record<GlobalKey, SettingField> = {
+  appreciation: {
+    label: "Expected annual appreciation", help: "Modeled yearly change in property value. A negative value assumes prices fall.",
+    unit: "percent", min: -1, max: 1, step: 0.005, value: 0.03, sources: [],
+  },
+  alternativeReturn: {
+    label: "Alternative annual reinvestment return", help: "What you expect to earn each year by investing the net sale proceeds elsewhere.",
+    unit: "percent", min: 0, max: 1, step: 0.005, value: 0.10, sources: [],
+  },
+  tolerance: {
+    label: "Strategy decision tolerance", help: "When the annual returns differ by this many percentage points or less, both are competitive.",
+    unit: "percent", min: 0, max: 1, step: 0.005, value: 0.02, sources: [],
+  },
   flipTarget: {
     label: "Minimum flip ROI", help: "The lowest return you accept from a flip, for the whole project.",
     unit: "percent", min: 0.01, max: 1, step: 0.005, value: 0.1, sources: [],
@@ -172,7 +184,7 @@ export const SETTING_KEYS = Object.keys(SETTING_FIELDS) as SettingKey[];
 
 const HOUSE_ESTIMATE_FIELDS: Record<HouseEstimateKey, Field> = {
   price: {
-    label: "Purchase price", help: "What you would pay for the house.",
+    label: "Assumed purchase price", help: "What you would pay for the house.",
     unit: "money", min: 1000, max: 5_000_000, step: 1000,
   },
   resaleValue: {

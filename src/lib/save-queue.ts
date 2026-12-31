@@ -5,14 +5,15 @@ interface Entry {
   /** The newest save that has not been sent yet, or that failed. */
   next: Job | null;
   timer: ReturnType<typeof setTimeout> | null;
+  revision: number;
   running: number;
   failed: boolean;
 }
 
 /**
  * Saves about half a second after the last change.
- * Each key (settings, one house, one shortlist item) sends one save at a time,
- * and only the newest waiting one, so an older save can't land on top of a newer one.
+ * Normal sends serialize by key. A page-close flush can overlap a running
+ * request, but only the newest revision can ever be retried.
  */
 export class SaveQueue {
   private entries = new Map<string, Entry>();
@@ -20,9 +21,10 @@ export class SaveQueue {
   constructor(private onStatus: (status: SaveStatus) => void, private delay = 500) {}
 
   add(key: string, job: Job, delay = this.delay) {
-    const entry = this.entries.get(key) ?? { next: null, timer: null, running: 0, failed: false };
+    const entry = this.entries.get(key) ?? { next: null, timer: null, revision: 0, running: 0, failed: false };
     this.entries.set(key, entry);
     if (entry.timer) clearTimeout(entry.timer);
+    entry.revision += 1;
     entry.next = job;
     entry.failed = false;
     entry.timer = setTimeout(() => {
@@ -46,7 +48,7 @@ export class SaveQueue {
   }
 
   private async send(entry: Entry) {
-    const job = entry.next;
+    const { next: job, revision } = entry;
     if (!job) return;
     entry.next = null;
     entry.failed = false;
@@ -55,8 +57,8 @@ export class SaveQueue {
     try {
       await job();
     } catch {
-      // Keep it for a retry, unless something newer is already waiting.
-      if (!entry.next) {
+      // A flush can already have sent the newer edit, leaving next empty.
+      if (revision === entry.revision) {
         entry.next = job;
         entry.failed = true;
       }

@@ -17,10 +17,26 @@ const PREFIX = "deal-ranker:";
 /** "deal-ranker:settings" becomes "settings". null for anything that isn't ours. */
 export const editKey = (storageKey: string | null) => (storageKey?.startsWith(PREFIX) ? storageKey.slice(PREFIX.length) : null);
 
+const validTime = (time: unknown): time is number =>
+  typeof time === "number" && Number.isSafeInteger(time) && time > 0 && time <= 8_640_000_000_000_000;
+
 export function parseEdit(text: string | null): Edit | null {
   try {
     const edit = JSON.parse(text ?? "null") as Edit | null;
-    return edit && typeof edit.editedAt === "number" && edit.value !== undefined ? edit : null;
+    if (!edit || !validTime(edit.editedAt) || (edit.savedAt !== undefined && !validTime(edit.savedAt))) return null;
+    // Shortlist membership is boolean. Settings and house changes are numeric maps, including {} for resets.
+    const { value } = edit;
+    if (typeof value === "boolean") return edit;
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    return Object.values(value).every(Number.isFinite) ? edit : null;
+  } catch {
+    return null;
+  }
+}
+
+function read(store: Store, storageKey: string) {
+  try {
+    return parseEdit(store.getItem(storageKey));
   } catch {
     return null;
   }
@@ -40,17 +56,22 @@ export function recordEdit(store: Store, key: string, value: unknown, editedAt: 
 
 /** Does nothing if there has been a newer edit since. */
 export function markSaved(store: Store, key: string, editedAt: number, savedAt: number) {
-  const edit = parseEdit(store.getItem(PREFIX + key));
+  const edit = read(store, PREFIX + key);
   if (edit?.editedAt === editedAt) write(store, key, { ...edit, savedAt });
 }
 
 export function allEdits(store: Store): [key: string, edit: Edit][] {
   const found: [string, Edit][] = [];
-  for (let i = 0; i < store.length; i++) {
-    const storageKey = store.key(i);
-    const key = editKey(storageKey);
-    const edit = key === null ? null : parseEdit(store.getItem(storageKey as string));
-    if (key !== null && edit) found.push([key, edit]);
+  try {
+    for (let i = 0; i < store.length; i++) {
+      const storageKey = store.key(i);
+      const key = editKey(storageKey);
+      if (!storageKey || !key) continue;
+      const edit = read(store, storageKey);
+      if (edit) found.push([key, edit]);
+    }
+  } catch {
+    // Some browsers deny even the length or key lookup. Keep any edits already read.
   }
   return found;
 }

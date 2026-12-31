@@ -17,7 +17,7 @@ export function CompareBar({ ids }: { ids: readonly string[] }) {
       <div className="pointer-events-none fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 flex justify-center px-4 md:bottom-6">
         <Link
           href={tooMany ? "/shortlist" : `/compare?houses=${ids.join(",")}`}
-          className={cn(buttonVariants(), "pointer-events-auto rounded-full px-5 text-base shadow-lg shadow-foreground/20 hover:bg-[#274fdc]")}
+          className={cn(buttonVariants(), "pointer-events-auto min-h-12 rounded-full px-5 text-base shadow-lg shadow-foreground/20 motion-safe:transition-colors motion-safe:duration-200")}
         >
           <GitCompareArrows aria-hidden />
           {tooMany ? `Pick ${MAX_COMPARE} of ${ids.length} to compare` : `Compare ${ids.length} houses`}

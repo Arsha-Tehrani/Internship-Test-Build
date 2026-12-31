@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { answer, card, expectSaved, money, open, openPreview, percent, preview, property, shortlistButton, showFilters, test } from "./helpers";
+import { answer, card, expectSaved, measure, money, open, openPreview, percent, preview, property, shortlistButton, showFilters, test, unfold } from "./helpers";
 
 const scrollY = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
 
@@ -9,11 +9,15 @@ test("a quick look shows both options, the flags and a way to the full analysis"
   const sheet = preview(page);
   await expect(sheet).toHaveAccessibleName(property("P021").address);
   const a = answer("P021");
-  for (const text of [money(a.flipProfit), percent(a.flipReturn), money(a.flipCashIn), money(a.rentalProfit), percent(a.rentalReturn), money(a.rentalCashIn)]) {
+  for (const text of [money(a.flipProfit), percent(a.flipReturn), money(a.flipCashIn), money(a.rentalProfit / 12), money(a.rentalProfit), percent(a.rentalReturn), money(a.rentalCashIn)]) {
     await expect(sheet).toContainText(text);
   }
   await expect(sheet).toContainText("Unusually high flip return");
-  await expect(sheet.getByRole("columnheader", { name: /Rental/ })).toContainText("Stronger option");
+  await expect(sheet.getByRole("heading", { name: "Both competitive" })).toBeVisible();
+  await sheet.getByText("How we compare holding and selling").click();
+  await expect(measure(sheet, "Annual hold return")).toHaveText("10.9%");
+  await expect(measure(sheet, "Annual reinvestment return")).toHaveText("10.0%");
+  await expect(sheet).toContainText("Rankings use stress-adjusted scores");
   await sheet.getByRole("link", { name: "Full analysis" }).click();
   await expect(page).toHaveURL(/\/house\/P021$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(property("P021").address);
@@ -32,6 +36,7 @@ for (const [name, close] of [
 ] as const) {
   test(`${name} closes it with the scroll, filters and focus where they were`, async ({ page }) => {
     await open(page, "/?strategy=flip&beds=2");
+    await unfold(page);
     const link = card(page, "P018").getByRole("link");
     await link.scrollIntoViewIfNeeded();
     const before = await scrollY(page);
@@ -100,6 +105,7 @@ test("keyboard focus stays inside while it is open", async ({ page, isMobile }) 
 test("an address with an unknown house just shows the list", async ({ page }) => {
   await open(page, "/?preview=NOPE");
   await expect(preview(page)).toHaveCount(0);
+  await unfold(page);
   await expect(page.getByRole("article")).toHaveCount(30);
 });
 

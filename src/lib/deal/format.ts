@@ -41,5 +41,5 @@ export function formatYears(value: number | null | undefined): string {
 export function formatGap(rate: number, minimum: number, qualified: boolean): string {
   const points = Math.abs((rate - minimum) * 100).toFixed(1);
   if (points === "0.0") return qualified ? "Right at" : "Just below";
-  return `${points} points ${qualified ? "above" : "below"}`;
+  return `${points} percentage points ${qualified ? "above" : "below"}`;
 }

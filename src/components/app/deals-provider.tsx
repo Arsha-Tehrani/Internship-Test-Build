@@ -2,12 +2,13 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { AppData, VisitorData } from "@/lib/data/contract";
+import { houseSave, settingsSave } from "@/lib/data/changes";
 import { dataClient } from "@/lib/data/client";
 import { allEdits, editKey, isNews, markSaved, parseEdit, recordEdit, type Edit } from "@/lib/edit-log";
 import { SaveQueue, type SaveStatus } from "@/lib/save-queue";
 import {
-  evaluateListing, rankDeals, resolveInputs, SETTING_FIELDS,
-  type HouseChanges, type HouseKey, type RankedDeal, type SettingKey, type SettingsChanges,
+  evaluateListing, rankDeals, SETTING_FIELDS,
+  type HouseChanges, type RankedDeal, type SettingKey, type SettingsChanges,
 } from "@/lib/deal";
 
 interface DealsContext {
@@ -18,9 +19,7 @@ interface DealsContext {
   setSetting(key: SettingKey, value: number): void;
   /** No keys means every setting. */
   resetSettings(keys?: SettingKey[]): void;
-  setHouseValue(listingId: string, key: HouseKey, value: number): void;
-  /** No key means every change on this house. */
-  resetHouse(listingId: string, key?: HouseKey): void;
+  applyHouse(listingId: string, changes: HouseChanges): void;
   toggleShortlist(listingId: string): void;
   saveStatus: SaveStatus;
   retrySave(): void;
@@ -116,7 +115,15 @@ export function DealsProvider({ initial, children }: { initial: AppData; childre
     const pageAskedFor = performance.timeOrigin - 1000;
     const takeIn = (item: string, found: Edit) => {
       if (!isNews(found, known.current.get(item) ?? 0, pageAskedFor)) return false;
-      if (item !== "settings" && !listings.some((l) => l.id === idOf(item))) return false;
+      const payload = { changes: found.value, editedAt: found.editedAt };
+      if (item === "settings") {
+        if (!settingsSave.safeParse(payload).success) return false;
+      } else {
+        if (!listings.some((l) => l.id === idOf(item))) return false;
+        if (item.startsWith("house:")) {
+          if (!houseSave.safeParse(payload).success) return false;
+        } else if (!item.startsWith("shortlist:") || typeof found.value !== "boolean") return false;
+      }
       apply(item, found.value, found.editedAt);
       return true;
     };
@@ -158,15 +165,9 @@ export function DealsProvider({ initial, children }: { initial: AppData; childre
     resetSettings(keys?: SettingKey[]) {
       edit("settings", keys ? without(latest.current.settings, keys) : {});
     },
-    setHouseValue(id: string, key: HouseKey, value: number) {
-      const listing = listings.find((l) => l.id === id);
-      if (!listing) return;
-      const changes = latest.current.houses[id] ?? {};
-      const { original } = resolveInputs(listing, latest.current.settings, changes).details[key];
-      edit(`house:${id}`, same(value, original) ? without(changes, [key]) : { ...changes, [key]: value });
-    },
-    resetHouse(id: string, key?: HouseKey) {
-      edit(`house:${id}`, key ? without(latest.current.houses[id] ?? {}, [key]) : {});
+    applyHouse(id: string, changes: HouseChanges) {
+      if (!listings.some((l) => l.id === id)) return;
+      edit(`house:${id}`, { ...changes }, 0);
     },
     toggleShortlist(id: string) {
       edit(`shortlist:${id}`, !latest.current.shortlist.includes(id), 0);

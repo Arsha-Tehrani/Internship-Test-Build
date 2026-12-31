@@ -1,6 +1,19 @@
 # Build Notes
 
-Choices made while building, what broke, and what caught it. Newest draft first.
+## Draft 3
+
+- A walkthrough showed roughly 146.7% ROI with an adjustment still present. That observation alone cannot establish how the adjustment was entered. Separate preview and applied values so experiments stay local to one property. Reset previews inherited values and must also be applied.
+- Rank by the stress-adjusted scores while retaining the original minimum-return test. Use annual opportunity cost for the sell-or-hold decision. See the [worked examples](SCORING.md).
+- Keep asking price as the negotiation reference. Use assumed purchase price for buying costs, tax and cash invested. Document the geographic defaults and their limitations in [GEOGRAPHY.md](GEOGRAPHY.md).
+- For a reset regression check, record the baseline under fixed Settings, apply a property edit, refresh, reset, apply and refresh again. Compare the property, Deals and saved comparisons with the baseline.
+
+- The slider library reacted on initial touch. Require horizontal movement before changing a financial input, and test a vertical swipe over the price slider on mobile Chromium.
+- A late failed save could become eligible for retry after a newer save had already been flushed. Each queued edit now carries a revision, so only the latest failure can be retried.
+- Keep the active cash limit when opening the full analysis. An edit can push both options over budget. In that case the editor remains available, with no actionable rank or recommendation.
+
+## Historical record
+
+The following notes describe earlier builds. Their behavior, counts and test results apply only to those drafts. For current behavior see the [product specification](SPEC.md).
 
 # Draft 2
 
@@ -12,7 +25,7 @@ Decided with Arsha before building.
 
 | The prompt asked for | We did | Why |
 | --- | --- | --- |
-| A "Save and Lock" button and a draft with "Cancel" for the two curve values, 0.77 and 3.7 | A lock switch that asks before it turns off. Values save as she types, like everything else | One way of saving in the whole app. We first left unlocking out, then Arsha asked for the switch |
+| A "Save and Lock" button and a draft with "Cancel" for the two curve values | A lock switch that asks before it turns off. Values save as she types, like everything else | One way of saving in the whole app. We first left unlocking out, then Arsha asked for the switch |
 | "Preferred strategy" | "Stronger option" | The app compares. It doesn't tell her to flip or rent |
 | "3.1 percentage points above minimum" for a 53.1% flip | 43.1 | With a 10% minimum the example in the prompt was wrong |
 

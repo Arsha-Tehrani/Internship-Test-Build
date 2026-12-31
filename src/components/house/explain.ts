@@ -1,7 +1,8 @@
 import {
   FLIP_INPUTS, formatMoney, formatPercent, formatScore, formatYears, HOUSE_FIELDS, maxOffer, MEETS_TARGET, RENTAL_INPUTS, SETTING_FIELDS,
-  STATE_NAMES, type Deal, type DealInputs, type HouseKey, type ResolvedInputs, type ResolvedValue, type Side, type StateCode,
+  type Deal, type DealInputs, type HouseKey, type ResolvedInputs, type ResolvedValue, type Side,
 } from "@/lib/deal";
+import { geographyFor } from "@/lib/deal/geography";
 import { fieldText, inputText } from "@/lib/field-text";
 
 /** Turns results into plain words. Display only: nothing here feeds the math. */
@@ -112,7 +113,7 @@ export function offerNote(deal: Deal, side: Side): string {
 }
 
 export function marketScoreNote(deal: Deal, side: Side): string {
-  return `Compared with a typical ${side} nationally (${typicalText(deal.resolved.inputs, side)} return). 50 is typical. It doesn't change the ranking.`;
+  return `Normal return ${formatPercent(deal.result[side]?.return)} against your ${side} benchmark (${typicalText(deal.resolved.inputs, side)} return). Matching it scores 50. This comparison has no effect on ranking, qualification or strategy.`;
 }
 
 /** A hint about the seller. Our own rule of thumb, never part of the math. */
@@ -152,7 +153,7 @@ function cashLines(deal: Deal, side: Side): Line[] {
   if (!result) return [];
   const { text, from, line } = lineMaker(deal.resolved);
   return [
-    line("Purchase price", result.price, "price", from("price")),
+    line("Assumed purchase price", result.price, "price", from("price")),
     line("Repairs", result.repairs, "repairs", from("repairs")),
     line("Buying costs", result.buyingCosts, "buyingRate", text("buyingRate")),
   ];
@@ -191,7 +192,7 @@ export function rentalLines(deal: Deal): { top: Line; costs: Line[]; cash: Line[
     house: "Your estimate",
     settings: "From your settings",
     listing: "From the listing",
-    default: `Average for ${STATE_NAMES[deal.listing.state as StateCode] ?? "the state"}`,
+    default: `Average for ${geographyFor(deal.listing, "insurance")?.area ?? "the state"}`,
   }[details.insurance.source];
   return {
     top: line("Yearly rent", rental.grossRent, "monthlyRent", `12 months at ${formatMoney(details.monthlyRent.value)}`),

@@ -8,6 +8,7 @@ export const COST_GROUPS = [
   { title: "Rental expenses", keys: ["vacancyRate", "managementRate", "maintenanceRate"] },
 ] as const satisfies readonly { title: string; keys: readonly SettingKey[] }[];
 
+export const RECOMMENDATION_KEYS = ["appreciation", "alternativeReturn", "tolerance"] as const satisfies readonly SettingKey[];
 export const WARNING_KEYS = ["flipWarning", "rentalWarning"] as const satisfies readonly SettingKey[];
 export const TYPICAL_KEYS = ["flipTypical", "rentalTypical"] as const satisfies readonly SettingKey[];
 /** Locked until she says yes to unlocking them. */
@@ -22,6 +23,7 @@ export const SHOWN_KEYS: SettingKey[] = [
   ...TARGET_KEYS,
   ...COST_GROUPS.flatMap((group) => group.keys),
   ...STATE_KEYS,
+  ...RECOMMENDATION_KEYS,
   ...WARNING_KEYS,
   ...TYPICAL_KEYS,
   ...CURVE_KEYS,

@@ -72,7 +72,7 @@ export const countFilters = (filters: Filters) => (Object.keys(PARAMS) as (keyof
 
 /** "$170,000" or "170k" to 170000. null when it is not an amount. */
 export function readCash(text: string): number | null {
-  const found = /^\$?(\d[\d,]*(?:\.\d+)?)(k?)$/i.exec(text.replace(/\s/g, ""));
+  const found = /^\$?((?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?)(k?)$/i.exec(text.trim());
   if (!found) return null;
   const amount = Math.round(Number(found[1].replaceAll(",", "")) * (found[2] ? 1000 : 1));
   return amount > 0 && amount < 1e12 ? amount : null;
@@ -157,36 +157,31 @@ export interface DealGroups {
   below: RankedDeal[];
   /** Can't be worked out. Last, with no rank. */
   unscored: RankedDeal[];
-  /** How many available houses qualify, how many more would if they weren't pending, and how many available ones have a flag. */
-  counts: { qualified: number; pendingQualified: number; toVerify: number };
-  /** Where the featured ranks first skip a number because a pending match has it. */
-  skipsPending: "picks" | "closest" | null;
+  pending: RankedDeal[];
+  counts: { available: number; qualified: number; toVerify: number };
 }
 
-/** Every match ends up in exactly one group. The rank is among all houses in this view, before the ordinary filters. */
+/** Rank available houses before applying ordinary filters, so their positions stay comparable. */
 export function groupDeals(deals: readonly Deal[], state: ListState): DealGroups {
   const found = rankDeals(deals, state).filter((deal) => matches(deal, state));
-  const top = topDeals(found);
-  const rest = sortDeals(found.filter((deal) => !top.includes(deal)), state.sort);
-  const scored = rest.filter((deal) => deal.rank !== null);
-  const picks = top.filter((deal) => deal.qualified);
-  const closest = top.filter((deal) => !deal.qualified);
-  const lastOf = (cards: RankedDeal[]) => cards.at(-1)?.rank ?? 0;
-  const skipped = (from: number, to: number) => scored.some((deal) => !isAvailable(deal) && deal.rank! > from && deal.rank! < to);
   const available = found.filter(isAvailable);
+  const pending = found.filter((deal) => !isAvailable(deal));
+  const top = topDeals(available);
+  const rest = sortDeals(available.filter((deal) => !top.includes(deal)), state.sort);
+  const scored = rest.filter((deal) => deal.rank !== null);
   return {
-    total: found.length,
-    picks,
-    closest,
+    total: available.length + pending.length,
+    picks: top.filter((deal) => deal.qualified),
+    closest: top.filter((deal) => !deal.qualified),
     qualified: scored.filter((deal) => deal.qualified),
     below: scored.filter((deal) => !deal.qualified),
+    pending: sortDeals(pending, state.sort),
     unscored: rest.filter((deal) => deal.rank === null),
     counts: {
-      qualified: available.filter((deal) => deal.qualified).length,
-      pendingQualified: found.filter((deal) => deal.qualified && !isAvailable(deal)).length,
+      available: available.length,
+      qualified: available.filter((deal) => deal.qualified && deal.rank !== null).length,
       toVerify: available.filter((deal) => flagsFor(deal, state.strategy).length > 0).length,
     },
-    skipsPending: skipped(0, lastOf(picks)) ? "picks" : skipped(lastOf(picks), lastOf(closest)) ? "closest" : null,
   };
 }
 

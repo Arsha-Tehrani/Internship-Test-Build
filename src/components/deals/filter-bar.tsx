@@ -83,7 +83,7 @@ function CashLimit({ value, onChange }: { value: number | null; onChange(value: 
         onKeyDown={(event) => event.key === "Enter" && finish()}
       />
       <p id={`${id}-help`} role={problem ? "alert" : undefined} className={cn("mt-1 text-xs", problem ? "font-medium text-destructive" : "text-muted-foreground")}>
-        {problem ? "Enter a dollar amount, such as 170000." : "For the whole deal, not only the price."}
+        {problem ? "Enter a dollar amount, such as 170000." : "Includes purchase, renovations and transaction costs."}
       </p>
     </div>
   );
@@ -138,6 +138,7 @@ export function FilterBar({ id, filters, options, onChange, className }: {
       />
       {/* A new key drops half-typed text when the limit changes from outside, such as by Clear filters. */}
       <CashLimit key={filters.maxCash ?? "none"} value={filters.maxCash} onChange={(maxCash) => onChange({ maxCash })} />
+      <p className="col-span-full text-xs text-muted-foreground">Price filters use the assumed purchase price, which defaults to the asking price.</p>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { SETTING_FIELDS, settingKeyFor } from "./defaults";
+import { geographyFor, stateFor } from "./geography";
 import { COST_KEYS, GLOBAL_KEYS, HOUSE_ESTIMATE_KEYS } from "./types";
 import type {
   DealInputs, HouseChanges, HouseEstimateKey, HouseKey, Listing, ResolvedInputs, ResolvedValue, SettingKey, SettingsChanges,
@@ -32,12 +33,15 @@ export function resolveInputs(listing: Listing, settings: SettingsChanges, house
   };
 
   for (const key of HOUSE_ESTIMATE_KEYS) add(key, LISTING_VALUES[key](listing), "listing");
+  const state = stateFor(listing) ?? "";
   for (const key of COST_KEYS) {
-    const settingKey = settingKeyFor(key, listing.state);
-    if (settingKey === null) {
-      add(key, null, "default");
+    if (key === "taxRate" || key === "insurance") {
+      const settingKey = settingKeyFor(key, state);
+      const changed = settingKey && settings[settingKey];
+      if (changed != null) add(key, changed, "settings");
+      else add(key, geographyFor(listing, key)?.value ?? null, "default");
     } else {
-      const { value, source } = resolveSetting(settingKey, settings);
+      const { value, source } = resolveSetting(key, settings);
       add(key, value, source);
     }
   }

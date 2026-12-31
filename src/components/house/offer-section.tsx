@@ -9,20 +9,24 @@ export function OfferSection({ deal }: { deal: Deal }) {
     <section aria-labelledby="offer-title" className="rounded-xl border bg-card p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
         <h2 id="offer-title" className="font-semibold">
-          Maximum qualifying offer
+          Maximum purchase price
         </h2>
         <p className="text-sm text-muted-foreground">
           Asking price <span className="font-medium text-foreground tabular-nums">{asking === null ? "missing" : formatMoney(asking)}</span>
         </p>
       </div>
-      <dl className="mt-1 grid gap-x-10 divide-y md:max-lg:grid-cols-2 md:max-lg:divide-y-0">
+      <p className="mt-1 text-sm text-muted-foreground">
+        Highest whole-dollar price that meets your return minimum before applying a cash limit.
+        Buying costs and property tax change with the purchase price.
+      </p>
+      <dl className="mt-1 grid gap-x-10 divide-y md:grid-cols-2 md:divide-y-0">
         {SIDES.map((side) => {
           const offer = maxOffer(deal, side);
           return (
             <div key={side} className="py-2">
-              <div className="flex items-baseline justify-between gap-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                 <dt>As a {SIDE_TEXT[side].name.toLowerCase()}</dt>
-                <dd className="text-lg font-semibold tabular-nums">{offer ? formatMoney(offer.most) : "Needs data"}</dd>
+                <dd className="text-lg font-semibold tabular-nums">{!offer ? "Needs data" : offer.most > 0 ? formatMoney(offer.most) : "No feasible price"}</dd>
               </div>
               {offer && offer.reduction !== null && offer.reduction > 0 && (
                 <dd className="text-right text-sm font-medium tabular-nums">

@@ -48,6 +48,30 @@ describe("edit log", () => {
     expect(editKey("other")).toBeNull();
   });
 
+  it.each([
+    '{"editedAt":1e400,"value":{}}',
+    '{"editedAt":-1,"value":{}}',
+    '{"editedAt":1.5,"value":{}}',
+    '{"editedAt":1,"savedAt":"2","value":{}}',
+    '{"editedAt":1,"savedAt":null,"value":{}}',
+    '{"editedAt":1,"value":null}',
+    '{"editedAt":1,"value":[]}',
+    '{"editedAt":1,"value":{"price":1e400}}',
+  ])("ignores malformed edits %s", (text) => {
+    expect(parseEdit(text)).toBeNull();
+  });
+
+  it("keeps valid records when one read fails and tolerates unavailable storage", () => {
+    const store = memoryStore();
+    recordEdit(store, "settings", {}, 1);
+    recordEdit(store, "house:a", {}, 2);
+    const denied = () => { throw new Error("denied"); };
+    const partial = { ...store, getItem: (key: string) => key.endsWith("settings") ? denied() : store.getItem(key) };
+    expect(allEdits(partial)).toEqual([["house:a", { value: {}, editedAt: 2 }]]);
+    expect(() => markSaved(partial, "settings", 1, 2)).not.toThrow();
+    expect(allEdits({ ...store, get length(): number { return denied(); } })).toEqual([]);
+  });
+
   it("carries on when storage refuses to write", () => {
     const full = { ...memoryStore(), setItem: () => { throw new Error("full"); } };
     expect(() => recordEdit(full, "settings", {}, 1)).not.toThrow();

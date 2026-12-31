@@ -23,21 +23,24 @@ export function SourceLinks({ sources }: { sources: Source[] }) {
   );
 }
 
-/** "Property tax, Texas" to "Property tax" */
-const baseName = (key: SettingKey) => SETTING_FIELDS[key].label.split(",")[0];
-
-/** Every value with where it came from. The states share one source, so they share one line. */
+/** Only combine state defaults when they cite the same data and methodology. */
 export function SourceList({ keys }: { keys: readonly SettingKey[] }) {
-  const names = keys.map(baseName);
+  const groups = new Map<string, SettingKey[]>();
+  for (const key of keys) {
+    const field = SETTING_FIELDS[key];
+    const identity = JSON.stringify([key.split(".")[0], field.sources, field.note]);
+    const group = groups.get(identity);
+    if (group) group.push(key);
+    else groups.set(identity, [key]);
+  }
   return (
     <dl className="grid gap-x-12 md:grid-cols-2">
-      {keys.map((key, index) => {
-        const name = names[index];
-        if (names.indexOf(name) < index) return null;
-        const field = SETTING_FIELDS[key];
+      {Array.from(groups.values(), (group) => {
+        const field = SETTING_FIELDS[group[0]];
+        const label = group.length === 1 ? field.label : `${field.label.split(",")[0]} (${group.map((key) => key.split(".")[1]).join(", ")})`;
         return (
-          <div key={key} className="border-t py-2">
-            <dt className="text-sm font-medium">{names.lastIndexOf(name) > index ? `${name}, every state` : field.label}</dt>
+          <div key={group[0]} className="border-t py-2">
+            <dt className="text-sm font-medium">{label}</dt>
             <dd>
               {field.note && <p className="text-sm text-muted-foreground">{field.note}</p>}
               <SourceLinks sources={field.sources} />

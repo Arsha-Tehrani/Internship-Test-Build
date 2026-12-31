@@ -12,17 +12,16 @@ export function SummaryStrip({ deal, side, onSide }: { deal: Deal; side: Side; o
   return (
     <section
       aria-label="Results at a glance"
-      className="sticky top-(--header) z-[5] -mx-4 flex items-center gap-2.5 border-b bg-card px-4 py-1 sm:gap-6 md:mx-0 md:rounded-t-xl"
+      className="flex items-center gap-2 border-t bg-card py-1.5 sm:gap-6"
     >
-      <Segmented label="Show results for" value={side} options={OPTIONS} onChange={onSide} className="shrink-0 [&_label]:px-3.5" />
+      <Segmented label="Show results for" value={side} options={OPTIONS} onChange={onSide} className="shrink-0 [&_label]:px-2" />
       {result ? (
-        <dl className="grid flex-1 grid-cols-[1.2fr_1fr_1fr] gap-1.5 text-right">
-          <Figure label="Profit">
+        <dl className="grid flex-1 grid-cols-3 gap-1.5 text-right">
+          <Figure label={side === "flip" ? "Profit" : "Net / yr"}>
             <Profit value={result.profit} short />
-            {SIDE_TEXT[side].per && <span className="text-xs font-normal text-muted-foreground">{SIDE_TEXT[side].per}</span>}
           </Figure>
-          <Figure label="Return">
-            <Rate value={result.return} qualified={result.qualified} />
+          <Figure label={side === "flip" ? "ROI" : "ROI / yr"}>
+            <Rate value={result.return} qualified={result.qualified} className="max-sm:[&_svg]:hidden" />
           </Figure>
           <Figure label="Cash">{formatMoneyShort(result.cashIn)}</Figure>
         </dl>
@@ -37,7 +36,7 @@ function Figure({ label, children }: { label: string; children: React.ReactNode 
   return (
     <div className="min-w-0">
       <dt className="text-xs leading-4 text-muted-foreground">{label}</dt>
-      <dd className="text-[0.9375rem] leading-5 font-semibold whitespace-nowrap tabular-nums">{children}</dd>
+      <dd className="text-sm leading-5 font-semibold [overflow-wrap:anywhere] sm:text-base tabular-nums">{children}</dd>
     </div>
   );
 }
