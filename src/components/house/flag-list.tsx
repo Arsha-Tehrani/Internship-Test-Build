@@ -1,6 +1,6 @@
-import { TriangleAlert } from "lucide-react";
+import { Clock, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { HOUSE_FIELDS, type DataIssue, type Flag, type HouseKey } from "@/lib/deal";
+import { HOUSE_FIELDS, type DataIssue, type Flag, type HouseKey, type Listing } from "@/lib/deal";
 
 /** What looks odd, and what to check. */
 export function FlagList({ flags }: { flags: Flag[] }) {
@@ -49,6 +49,27 @@ export function DataIssues({ issues, onEdit }: { issues: DataIssue[]; onEdit?(ke
       )}
     </section>
   );
+}
+
+/** The listings carry only the word "Pending". This says what it usually means, and that the reason isn't known. */
+export function PendingNotice({ listing }: { listing: Pick<Listing, "status" | "source"> }) {
+  if (listing.status !== "Pending") return null;
+  return (
+    <section aria-label="Pending sale" className="flex gap-2 rounded-xl border bg-muted p-4 text-sm">
+      <Clock aria-hidden className="mt-1 size-4 shrink-0 text-changed" />
+      <div className="space-y-1">
+        <h2 className="text-base font-semibold">Pending: likely under contract</h2>
+        <p>Pending usually means the seller has accepted an offer, but the sale hasn&apos;t closed. You may not be able to buy this house.</p>
+        <p>The listing doesn&apos;t give the reason or a closing date. Confirm with the source: {listing.source}.</p>
+        <p className="text-muted-foreground">Not ranked or counted as available. The figures here only matter if the sale falls through.</p>
+      </div>
+    </section>
+  );
+}
+
+/** The same in one line, for lists. */
+export function PendingLine() {
+  return <span className="text-sm text-muted-foreground">Likely under contract. The listing gives no reason.</span>;
 }
 
 export function facts({ propertyType, beds, baths, sqft, yearBuilt }: {

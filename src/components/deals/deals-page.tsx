@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown, SlidersHorizontal } from "lucide-react";
-import { memo, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { CompareBar } from "@/components/app/compare-bar";
 import { useDeals } from "@/components/app/deals-provider";
 import { Segmented } from "@/components/app/segmented";
@@ -36,7 +36,7 @@ function Overview({ groups, strategy }: { groups: DealGroups; strategy: View["st
         <span className={cn(qualified > 0 && "text-good")}>{qualified} of {available}</span> available {available === 1 ? "property qualifies" : "properties qualify"}{KIND[strategy]}
       </p>
       <p className="mt-1 text-sm text-muted-foreground">
-        {groups.total} total · {groups.pending.length} pending · {toVerify} to verify · {groups.unscored.length} with data issues
+        {groups.total} total · {groups.pending.length} pending{groups.pending.length > 0 && " (likely under contract)"} · {toVerify} to verify · {groups.unscored.length} with data issues
       </p>
     </div>
   );
@@ -133,7 +133,7 @@ function Rows({ id, title, note, deals, state, onPreview, onSort }: {
             <ChevronDown aria-hidden className="size-4 motion-safe:transition-transform group-open:rotate-180" />
           </span>
         </summary>
-        <div className="motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200">{content}</div>
+        <div>{content}</div>
       </details>
     );
   }
@@ -166,7 +166,9 @@ const Listings = memo(function Listings({ groups, state, filtered, onPreview, on
         deals={groups.below}
         note="These returns fall short of your minimums in the selected view."
       />
-      <Rows {...shared} id="pending" title="Pending" deals={groups.pending} note="Excluded from available counts and rankings." />
+      <Rows {...shared} id="pending" title="Pending" deals={groups.pending} 
+        note="Pending usually means the seller has accepted an offer, but the sale hasn't closed. So these aren't ranked or counted as available. The listings don't say why each one is pending."
+      />
     </>
   );
 });
@@ -175,6 +177,14 @@ export function DealsPage() {
   const { deals, shortlist } = useDeals();
   const { state, preview, change, clear, openPreview, closePreview } = useListState();
   const [open, setOpen] = useState(false);
+  // A soft change when the list becomes another one. The list itself stays, so what she opened stays open.
+  const list = useRef<HTMLDivElement>(null);
+  const shownStrategy = useRef(state.strategy);
+  useEffect(() => {
+    if (shownStrategy.current === state.strategy) return;
+    shownStrategy.current = state.strategy;
+    if (window.matchMedia("(prefers-reduced-motion: no-preference)").matches) list.current?.animate({ opacity: [0.2, 1] }, 220);
+  }, [state.strategy]);
 
   const groups = useMemo(() => groupDeals(deals, state), [deals, state]);
   const options = useMemo(() => filterOptions(deals, state), [deals, state]);
@@ -243,7 +253,7 @@ export function DealsPage() {
         {state.strategy === "both" && " Both rewards a strong backup."}
         {filtered && " Ranks reflect all available listings before location, price, bedroom and type filters."}
       </p>
-      <div className="space-y-6">
+      <div ref={list} className="space-y-6">
         {groups.total === 0 ? (
           <Message title="No houses match your filters" action={<Button onClick={clear}>Clear filters</Button>}>
             {emptyHint(state)} the filters to see all {houses(deals.length)}.

@@ -76,6 +76,26 @@ test("pending houses are labeled and unranked but are never featured", async ({ 
   expect((await idsIn(pinned(page))).filter(isPending)).toEqual([]);
 });
 
+test("every pending house says what pending means and that the listing gives no reason", async ({ page }) => {
+  await open(page, "/");
+  await expect(overview(page)).toContainText(`${pending.length} pending (likely under contract)`);
+  await expect(page.getByRole("region", { name: /^Pending/ })).toContainText("the seller has accepted an offer");
+  for (const { id } of answerKey) {
+    const line = card(page, id).getByText("Likely under contract. The listing gives no reason.");
+    await expect(line, id).toHaveCount(isPending(id) ? 1 : 0);
+  }
+  for (const id of pending) {
+    for (const path of [`/?preview=${id}`, `/house/${id}`]) {
+      await open(page, path);
+      const notice = page.getByRole("region", { name: "Pending sale" });
+      await expect(notice).toContainText("the seller has accepted an offer");
+      await expect(notice).toContainText(`Confirm with the source: ${property(id).source}.`);
+    }
+  }
+  await open(page, "/house/P021");
+  await expect(page.getByRole("region", { name: "Pending sale" })).toHaveCount(0);
+});
+
 test("a pending house stays out of the top 3 even when it is the best in the list", async ({ page }) => {
   await open(page, "/house/P012");
   await page.getByRole("tab", { name: "Assumptions" }).click();

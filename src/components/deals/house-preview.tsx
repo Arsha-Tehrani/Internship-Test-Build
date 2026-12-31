@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { AdjustedBadge, PendingBadge } from "@/components/app/badges";
 import { ShortlistButton } from "@/components/app/shortlist-button";
-import { DataIssues, facts, FlagList } from "@/components/house/flag-list";
+import { DataIssues, facts, FlagList, PendingNotice } from "@/components/house/flag-list";
 import { SideComparison } from "@/components/house/side-comparison";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { equityYield, formatMoney, formatPercent, preferenceText, recommend, type RankedDeal } from "@/lib/deal";
@@ -35,7 +35,7 @@ export function HousePreview({ deal, onClose }: { deal: RankedDeal | null; onClo
   return (
     <Drawer.Root open={deal !== null} onOpenChange={(open) => !open && onClose()} swipeDirection={wide ? "right" : "down"}>
       <Drawer.Portal>
-        <Drawer.Backdrop className="fixed inset-0 z-30 bg-foreground opacity-[calc(0.4*(1-var(--drawer-swipe-progress)))] transition-opacity duration-200 motion-reduce:transition-none data-ending-style:opacity-0 data-starting-style:opacity-0 data-swiping:duration-0 supports-[-webkit-touch-callout:none]:absolute supports-[-webkit-touch-callout:none]:min-h-dvh" />
+        <Drawer.Backdrop className="fixed inset-0 z-30 bg-overlay opacity-[calc(0.4*(1-var(--drawer-swipe-progress)))] transition-opacity duration-200 motion-reduce:transition-none data-ending-style:opacity-0 data-starting-style:opacity-0 data-swiping:duration-0 supports-[-webkit-touch-callout:none]:absolute supports-[-webkit-touch-callout:none]:min-h-dvh" />
         <Drawer.Viewport className="fixed inset-0 z-40 flex items-end md:items-stretch md:justify-end">
           <Drawer.Popup
             finalFocus={() => document.getElementById(openerId(shown?.listing.id ?? "")) ?? true}
@@ -87,6 +87,7 @@ function Contents({ deal: shown }: { deal: RankedDeal }) {
             </p>
           )}
         </div>
+        <PendingNotice listing={listing} />
         <DataIssues issues={dataIssues} />
         <section className="rounded-lg bg-muted px-3 py-2.5 text-sm">
           {maxCash !== null && <p>Cash limit {formatMoney(maxCash)}</p>}
