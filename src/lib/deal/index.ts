@@ -5,6 +5,7 @@ export * from "./score";
 export * from "./qualify";
 export * from "./calculate";
 export * from "./flags";
+export * from "./data-issues";
 export * from "./rank";
 export * from "./offer";
 export * from "./stress";

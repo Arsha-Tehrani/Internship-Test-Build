@@ -55,11 +55,11 @@ house score = H + k × (100 − H) × (L / 100)
 
 The default backup weight k is 0.30. Scores of 80 and 60 yield 83.6. A zero backup adds nothing. With k between 0 and 1, the bonus cannot reduce H or push it above 100. Two adjusted scores of 49 yield 56.497 even if both normal returns miss their minimums.
 
-Rank qualifying properties first, then by descending full-precision score within each group, then by listing ID for ties. Pending and unscorable listings stay out of actionable picks.
+Rank qualifying properties first, then by descending full-precision score within each group, then by listing ID for ties. Pending listings, and those with missing or impossible data, get no rank and stay out of actionable picks.
 
 ## 5. Sell or hold after renovation?
 
-When only one eligible strategy qualifies, recommend it. When neither qualifies, report **Below minimum** if the required returns are known, or **Needs data** for an incomplete evaluation. If both exceed the cash limit, report **Over cash limit**. When both qualify, compare annual returns on the capital the investor could free by selling.
+A house with missing or impossible data reports **Verify data** and gets no recommendation. Otherwise, when only one eligible strategy qualifies, recommend it. When neither qualifies, report **Below minimum** if the required returns are known, or **Needs data** for an incomplete evaluation. If both exceed the cash limit, report **Over cash limit**. When both qualify, compare annual returns on the capital the investor could free by selling.
 
 ```
 realizable equity = after-repair value − selling costs

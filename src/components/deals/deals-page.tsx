@@ -36,7 +36,7 @@ function Overview({ groups, strategy }: { groups: DealGroups; strategy: View["st
         <span className={cn(qualified > 0 && "text-good")}>{qualified} of {available}</span> available {available === 1 ? "property qualifies" : "properties qualify"}{KIND[strategy]}
       </p>
       <p className="mt-1 text-sm text-muted-foreground">
-        {groups.total} total · {groups.pending.length} pending · {toVerify} to verify · {groups.unscored.length} need data
+        {groups.total} total · {groups.pending.length} pending · {toVerify} to verify · {groups.unscored.length} with data issues
       </p>
     </div>
   );
@@ -60,7 +60,7 @@ function Featured({ groups, state, filtered, onPreview }: ListProps) {
     return (
       <p className="rounded-xl border bg-card p-4">
         <strong>No available property qualifies.</strong>{" "}
-        {groups.unscored.length ? "Complete the missing data to rank available listings." : "All matching listings are pending."}
+        {groups.unscored.length ? "Fix the data issues below to rank available listings." : "All matching listings are pending."}
       </p>
     );
   }
@@ -154,13 +154,19 @@ const Listings = memo(function Listings({ groups, state, filtered, onPreview, on
       />
       <Rows
         {...shared}
+        id="unscored"
+        title="Verify data"
+        deals={groups.unscored}
+        note="Something is missing or can't be right, so these aren't ranked and can't be top picks. Open one to fix it."
+      />
+      <Rows
+        {...shared}
         id="below"
         title="Below minimum"
         deals={groups.below}
         note="These returns fall short of your minimums in the selected view."
       />
       <Rows {...shared} id="pending" title="Pending" deals={groups.pending} note="Excluded from available counts and rankings." />
-      <Rows {...shared} id="unscored" title="Needs data" deals={groups.unscored} note="We can't score these yet. Open one to fill in what is missing." />
     </>
   );
 });

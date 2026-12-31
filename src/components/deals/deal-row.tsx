@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp } from "lucide-react";
-import { AdjustedBadge, PendingBadge, Rate, VerifyBadge } from "@/components/app/badges";
+import { AdjustedBadge, LabelBadge, PendingBadge, Rate, VerifyBadge } from "@/components/app/badges";
 import { Profit } from "@/components/app/profit";
 import { ShortlistButton } from "@/components/app/shortlist-button";
 import { SIDE_TEXT } from "@/components/app/side-text";
@@ -16,7 +16,9 @@ const COLUMNS = "xl:grid-cols-[2rem_minmax(11rem,1.4fr)_6rem_4rem_7rem_5.5rem_7r
 export function DealRow({ deal, strategy, onPreview }: { deal: RankedDeal; strategy: View["strategy"]; onPreview(id: string): void }) {
   const { listing, resolved, side, rank } = deal;
   const { price } = resolved.inputs;
-  const result = side && deal.result[side];
+  const { dataIssues } = deal;
+  // Figures built on bad data would look like an answer here. The house page shows what can be worked out.
+  const result = side && !dataIssues.length && deal.result[side];
   const flags = flagsFor(deal, strategy);
   const pending = listing.status === "Pending";
   const near = nearMissIn(deal, strategy);
@@ -46,7 +48,7 @@ export function DealRow({ deal, strategy, onPreview }: { deal: RankedDeal; strat
       </div>
 
       <p className="hidden text-right tabular-nums wrap-anywhere xl:block">{price === null ? "No price" : formatMoney(price)}</p>
-      <p className="hidden text-sm xl:block">{side && SIDE_TEXT[side].name}</p>
+      <p className="hidden text-sm xl:block">{result && side && SIDE_TEXT[side].name}</p>
 
       {result && side ? (
         <div className="max-w-36 self-start text-right wrap-anywhere xl:contents">
@@ -62,7 +64,7 @@ export function DealRow({ deal, strategy, onPreview }: { deal: RankedDeal; strat
           <p className="text-xs text-muted-foreground tabular-nums xl:hidden">Cash {formatMoney(result.cashIn)}</p>
         </div>
       ) : (
-        <p className="self-start text-right text-sm leading-6 text-muted-foreground xl:col-span-2 xl:self-center">Needs data</p>
+        <p className="self-start text-right leading-6 xl:col-span-2 xl:self-center"><LabelBadge label="needs-data" /></p>
       )}
 
       <p className="hidden text-right tabular-nums wrap-anywhere xl:block">{result ? formatMoney(result.cashIn) : ""}</p>
@@ -72,10 +74,13 @@ export function DealRow({ deal, strategy, onPreview }: { deal: RankedDeal; strat
 
       {(flags.length > 0 || pending || resolved.adjusted) && (
         <div className="col-span-3 col-start-2 flex flex-wrap items-center gap-x-3 xl:col-span-1 xl:col-start-9 xl:row-start-1">
-          <VerifyBadge flags={flags} />
+          {!dataIssues.length && <VerifyBadge flags={flags} />}
           {pending && <PendingBadge />}
           {resolved.adjusted && <AdjustedBadge />}
         </div>
+      )}
+      {dataIssues.length > 0 && (
+        <p className="col-start-2 col-end-5 text-sm font-medium text-check xl:col-end-10">{dataIssues.map(({ title }) => title).join(" · ")}</p>
       )}
       {near && (
         <p className="col-start-2 col-end-5 xl:col-end-10">

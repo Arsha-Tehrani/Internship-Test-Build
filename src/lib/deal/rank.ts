@@ -1,4 +1,5 @@
 import { calculateDeal } from "./calculate";
+import { findDataIssues } from "./data-issues";
 import { findFlags } from "./flags";
 import { resolveInputs, resolveSetting } from "./resolve";
 import { combineScores } from "./score";
@@ -12,9 +13,12 @@ export const FULL_VIEW: View = { strategy: "both", maxCash: null };
 
 export function evaluateListing(listing: Listing, settings: SettingsChanges = {}, house: HouseChanges = {}): Deal {
   const resolved = resolveInputs(listing, settings, house);
-  const result = calculateDeal(resolved.inputs);
+  const dataIssues = findDataIssues(listing, resolved);
+  const calculated = calculateDeal(resolved.inputs);
+  // The figures that can be worked out stay visible, but nothing is claimed about a house with bad data.
+  const result = dataIssues.length === 0 ? calculated : { ...calculated, houseScore: null, label: "needs-data" as const, meetsATarget: false };
   const limits = { flip: resolveSetting("flipWarning", settings).value, rental: resolveSetting("rentalWarning", settings).value };
-  return { listing, resolved, result, flags: findFlags(listing, result, limits) };
+  return { listing, resolved, result, flags: findFlags(listing, result, limits), dataIssues };
 }
 
 /** Compared in whole dollars, so a house shown as needing $154,660 fits a limit of $154,660. */
@@ -34,7 +38,9 @@ function judge(deal: Deal, { strategy, maxCash }: View): Omit<RankedDeal, "rank"
   const { k } = resolved.inputs;
 
   let score: number | null = null;
-  if (best && strategy !== "both") score = best.score;
+  const trusted = deal.dataIssues.length === 0;
+  if (!trusted) score = null;
+  else if (best && strategy !== "both") score = best.score;
   else if (best && k !== null && Number.isFinite(k)) score = combineScores(best.score, backup?.score ?? 0, k);
 
   return {
@@ -42,7 +48,7 @@ function judge(deal: Deal, { strategy, maxCash }: View): Omit<RankedDeal, "rank"
     score,
     side: best?.side ?? null,
     stronger: backup !== undefined && best.score > backup.score,
-    qualified: usable.some((option) => option.qualified),
+    qualified: trusted && usable.some((option) => option.qualified),
     overCash: SIDES.filter((side) => {
       const option = result[side];
       return option !== null && !fitsCash(option.cashIn, maxCash);
@@ -52,7 +58,7 @@ function judge(deal: Deal, { strategy, maxCash }: View): Omit<RankedDeal, "rank"
 
 /**
  * Houses that qualify first, then the best score, using unrounded values. Equal scores go by id, so the order never
- * jumps around. Houses that can't be scored go last with no rank. With a cash limit, a house with no option
+ * jumps around. Houses that can't be scored, or have missing or impossible data, go last with no rank. With a cash limit, a house with no option
  * she can pay for is left out, and so is one where the cash needed is not known.
  */
 export function rankDeals(deals: readonly Deal[], view: View = FULL_VIEW): RankedDeal[] {

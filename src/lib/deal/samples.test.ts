@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { samples } from "../../../data/samples/load";
+import { hasBadData, samples } from "../../../data/samples/load";
 import { parseSeed } from "../seed-data";
-import { evaluateListing, rankDeals, topDeals, type Listing } from ".";
+import { calculateDeal, evaluateListing, rankDeals, resolveInputs, topDeals, type Listing } from ".";
 import { expectAnswer, expectFinite, fixtureCosts } from "./test-answers";
 
 /** The whole model on hundreds of invented houses: great, average, bad, suspicious and broken ones. */
@@ -16,21 +16,29 @@ describe.each(samples)("sample $name", ({ houses, ranking, listings: answers }) 
   };
 
   it.each(answers)("$id matches the answer key", (want) => {
-    const { result } = evaluateListing(listing(want.id), fixtureCosts);
+    // The math itself, before the check for bad data decides whether to trust it.
+    const result = calculateDeal(resolveInputs(listing(want.id), fixtureCosts, {}).inputs);
     expectAnswer(result, want);
     expectFinite(result);
   });
 
   /** The answer key sorts by house score alone. The app puts every house that qualifies first. */
   const qualifies = new Map(answers.map((answer) => [answer.id, answer.meetsATarget]));
-  const expectedOrder = [...ranking.filter((id) => qualifies.get(id)), ...ranking.filter((id) => !qualifies.get(id))];
+  const bad = new Set(houses.filter(hasBadData).map((house) => house.id));
+  const good = ranking.filter((id) => !bad.has(id));
+  const expectedOrder = [...good.filter((id) => qualifies.get(id)), ...good.filter((id) => !qualifies.get(id))];
+
+  it("asks to verify every house with a missing or impossible value, and no other", () => {
+    expect(bad.size).toBeGreaterThan(0);
+    expect(ranked.filter((deal) => deal.dataIssues.length > 0).map((deal) => deal.listing.id).sort()).toEqual([...bad].sort());
+  });
 
   it("ranks qualifying houses first, each part in the answer key's order, with houses that can't be scored last", () => {
     expect(ranked.filter((deal) => deal.score !== null).map((deal) => deal.listing.id)).toEqual(expectedOrder);
     const available = expectedOrder.filter((id) => listing(id).status !== "Pending");
     expect(ranked.filter((deal) => deal.rank !== null).map((deal) => deal.listing.id)).toEqual(available);
     expect(ranked.filter((deal) => deal.rank !== null).map((deal) => deal.rank)).toEqual(available.map((_, i) => i + 1));
-    expect(ranked.slice(ranking.length).every((deal) => deal.rank === null)).toBe(true);
+    expect(ranked.slice(good.length).every((deal) => deal.rank === null)).toBe(true);
   });
 
   it("only pins houses that are for sale and scored", () => {
@@ -43,7 +51,7 @@ describe.each(samples)("sample $name", ({ houses, ranking, listings: answers }) 
       "great both ways": "both", "good both ways": "both", "good flip, bad rental": "flip", "good rental, bad flip": "rental",
       average: "neither", "weak both ways": "neither", "loses money both ways": "neither",
     };
-    for (const [group, label] of Object.entries(labels)) for (const deal of inGroup(group)) expect(deal.result.label, deal.listing.id).toBe(label);
+    for (const [group, label] of Object.entries(labels)) for (const deal of inGroup(group)) expect(calculateDeal(deal.resolved.inputs).label, deal.listing.id).toBe(label);
   });
 
   it("scores great above good, good above average, average above weak, and a loss at 0", () => {

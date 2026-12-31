@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { samples } from "../data/samples/load";
+import { hasBadData, samples } from "../data/samples/load";
 import { box, expectSaved, idsIn, open, pinned, refresh, showFilters, test, unfold } from "./helpers";
 import { SAMPLES_PORT } from "./support/ports";
 
@@ -9,7 +9,8 @@ test.use({ baseURL: `http://localhost:${SAMPLES_PORT}` });
 const houses = samples.flatMap((sample) => sample.houses);
 const answers = samples.flatMap((sample) => sample.listings);
 const pending = new Set(houses.filter((house) => house.status === "Pending").map((house) => house.id));
-const scored = answers.filter((a) => a.houseScore !== null && !pending.has(a.id)).sort((a, b) => Number(b.meetsATarget) - Number(a.meetsATarget) || (b.houseScore ?? 0) - (a.houseScore ?? 0) || a.id.localeCompare(b.id));
+const bad = new Set(houses.filter(hasBadData).map((house) => house.id));
+const scored = answers.filter((a) => !bad.has(a.id) && !pending.has(a.id)).sort((a, b) => Number(b.meetsATarget) - Number(a.meetsATarget) || (b.houseScore ?? 0) - (a.houseScore ?? 0) || a.id.localeCompare(b.id));
 
 test("every house shows the right rank", async ({ page }) => {
   await open(page, "/");
@@ -21,22 +22,26 @@ test("every house shows the right rank", async ({ page }) => {
     })));
   const expected = [
     ...scored.map((a, i) => ({ id: a.id, rank: `Rank ${i + 1}` })),
-    ...answers.filter((a) => a.houseScore === null || pending.has(a.id)).map((a) => ({ id: a.id, rank: "–Not ranked" })),
+    ...answers.filter((a) => bad.has(a.id) || pending.has(a.id)).map((a) => ({ id: a.id, rank: "–Not ranked" })),
   ];
   const byId = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id);
   expect(shown.sort(byId)).toEqual(expected.sort(byId));
 });
 
-test("the best three for sale are on top, then the rest in order with unscored houses last", async ({ page }) => {
+test("the best three for sale are on top, then the rest in order, with bad data and pending houses apart", async ({ page }) => {
   await open(page, "/");
   await unfold(page);
   const top = scored.slice(0, 3);
   expect(await idsIn(pinned(page))).toEqual(top.map((a) => a.id));
   const rest = scored.filter((a) => !top.includes(a));
-  const order = [...top, ...rest.filter((a) => a.meetsATarget), ...rest.filter((a) => !a.meetsATarget)].map((a) => a.id);
+  const qualifying = [...top, ...rest.filter((a) => a.meetsATarget)].map((a) => a.id);
+  const below = rest.filter((a) => !a.meetsATarget).map((a) => a.id);
+  const toVerify = [...bad].filter((id) => !pending.has(id));
   const all = await idsIn(page);
-  expect(all.slice(0, order.length)).toEqual(order);
-  expect(all.slice(order.length, order.length + pending.size).sort()).toEqual([...pending].sort());
+  expect(all.slice(0, qualifying.length)).toEqual(qualifying);
+  expect(all.slice(qualifying.length, qualifying.length + toVerify.length).sort()).toEqual(toVerify.sort());
+  expect(all.slice(qualifying.length + toVerify.length, all.length - pending.size)).toEqual(below);
+  expect(all.slice(-pending.size).sort()).toEqual([...pending].sort());
   expect([...all].sort()).toEqual(answers.map((a) => a.id).sort());
 });
 
