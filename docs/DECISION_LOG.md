@@ -6,7 +6,7 @@ Maya has ten minutes to narrow about 40 weekly listings to three, often on her p
 
 ## Five decisions I made
 
-1. **Rank each house once.** Options: separate flip and rental rankings, or one list. Separate flip and rental lists would make Maya reconcile two rankings. Both mode gives her one list and shows both outcomes, since a flip earns a one-time profit and rent brings in money each month.
+1. **Rank each house once.** Options: separate "flip" and "rental" rankings, or one list. Separate flip and rental lists would make Maya reconcile two rankings. "Both" mode gives her one list and shows both outcomes, since a flip earns a one-time profit and rent brings in money each month.
 2. **Check minimum returns before sorting by score.** Options: sort by score alone, or check the minimums first. In the first draft, a house that missed both targets could outrank one that qualified. Now the score orders qualifying deals, and a weak week can have no picks.
 3. **Preview property edits before saving.** Options: save every edit automatically, or preview and apply. With automatic saving, a trial offer could change the whole list. Maya can try a lower offer, check the result and apply or discard the whole change without disturbing other rankings while she types.
 4. **Use a visitor cookie instead of a login.** Options: accounts, or an anonymous ID. A random ID keeps each reviewer's shortlist and edits separate in Postgres. That removes sign-up time, but clearing the cookie loses access to the saved work.
