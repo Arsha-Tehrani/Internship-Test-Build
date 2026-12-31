@@ -9,7 +9,7 @@ import { ShortlistButton } from "@/components/app/shortlist-button";
 import { facts, FlagList } from "@/components/house/flag-list";
 import { SideComparison } from "@/components/house/side-comparison";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { equityYield, formatMoney, formatPercent, recommend, type RankedDeal } from "@/lib/deal";
+import { equityYield, formatMoney, formatPercent, preferenceText, recommend, type RankedDeal } from "@/lib/deal";
 import { cn } from "@/lib/utils";
 import { useSearchParams } from "next/navigation";
 import { analysisHref, rankForDetail } from "@/components/house/draft";
@@ -89,13 +89,13 @@ function Contents({ deal: shown }: { deal: RankedDeal }) {
         </div>
         <section className="rounded-lg bg-muted px-3 py-2.5 text-sm">
           {maxCash !== null && <p>Cash limit {formatMoney(maxCash)}</p>}
-          <h3 className="font-semibold">{rec.label}{(rec.label === "Flip" || rec.label === "Rental") && " preferred"}</h3>
+          <h3 className="font-semibold">{preferenceText(rec.label)}</h3>
           <p className="mt-1">{rec.reason}</p>
           <details>
             <summary className="cursor-pointer py-2 font-medium text-primary">How we compare holding and selling</summary>
             <dl className="space-y-1 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200">
               {[
-                ["After-repair value", formatMoney(resolved.inputs.resaleValue)],
+                ["Resale value (ARV)", formatMoney(resolved.inputs.resaleValue)],
                 ["Selling costs", formatMoney(deal.result.flip?.sellingCosts)],
                 ["Net sale proceeds", formatMoney(rec.realizableEquity)],
                 ["Annual rental profit", formatMoney(deal.result.rental?.profit)],
@@ -104,7 +104,7 @@ function Contents({ deal: shown }: { deal: RankedDeal }) {
                 ["Annual hold return", formatPercent(rec.holdReturn)],
                 ["Annual reinvestment return", formatPercent(rec.alternativeReturn)],
                 ["Difference (percentage points)", rec.difference === null ? "–" : (rec.difference * 100).toFixed(2)],
-                ["Recommendation", rec.label],
+                ["Recommendation", preferenceText(rec.label)],
               ].map(([label, value]) => (
                 <div key={label} className="flex justify-between gap-2">
                   <dt className="text-muted-foreground">{label}</dt>

@@ -119,6 +119,7 @@ describe("when there is no number", () => {
 describe("the highest qualifying price", () => {
   it("is never presented as a price to pay when it is above asking", () => {
     expect(offerNote(deal("P001"), "flip")).toBe("The asking price already reaches your 10% minimum. This is where it stops, not a price to offer.");
+    expect(offerNote(deal("P021", { price: 275000 }), "flip")).toBe("Your assumed price of $275,000 is above this, so it misses your 10% minimum.");
     expect(offerNote(deal("P002"), "flip")).toBe("The asking price has to come down this much to reach your 10% minimum.");
   });
 });

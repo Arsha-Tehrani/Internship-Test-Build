@@ -59,7 +59,7 @@ Rank qualifying properties first, then by descending full-precision score within
 
 ## 5. Sell or hold after renovation?
 
-When only one eligible strategy qualifies, recommend it. When neither qualifies, report **Below minimum** if the required returns are known, or **Needs data** for an incomplete evaluation. When both qualify, compare annual returns on the capital the investor could free by selling.
+When only one eligible strategy qualifies, recommend it. When neither qualifies, report **Below minimum** if the required returns are known, or **Needs data** for an incomplete evaluation. If both exceed the cash limit, report **Over cash limit**. When both qualify, compare annual returns on the capital the investor could free by selling.
 
 ```
 realizable equity = after-repair value − selling costs

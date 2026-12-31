@@ -3,7 +3,7 @@ import { Profit } from "@/components/app/profit";
 import { ShortlistButton } from "@/components/app/shortlist-button";
 import { SIDE_TEXT } from "@/components/app/side-text";
 import { targetText } from "@/components/house/explain";
-import { flagsFor, formatMoney, formatPercent, formatScore, recommend, type RankedDeal, type Side, type View } from "@/lib/deal";
+import { flagsFor, formatMoney, formatPercent, formatScore, preferenceText, recommend, type RankedDeal, type Side, type View } from "@/lib/deal";
 import { cn } from "@/lib/utils";
 import { cityOf, nearMissIn } from "./filter-deals";
 import { HouseLink } from "./house-link";
@@ -68,7 +68,7 @@ export function FeaturedCard({ deal, strategy, onPreview }: { deal: RankedDeal; 
       <div className="my-2 sm:my-3 flex flex-wrap items-center justify-between gap-1 border-y py-2 text-sm">
         <span className={cn("font-semibold", deal.qualified && "text-good")}>
           {strategy !== "both" && <span className="font-normal text-muted-foreground">Across both · </span>}
-          {preference ? `${label} preferred` : label}
+          {preferenceText(label)}
         </span>
         <span className="text-muted-foreground">
           {strategy === "both" ? "House" : text.name} score <strong data-testid="score" className="text-foreground tabular-nums">{formatScore(deal.score)}</strong>

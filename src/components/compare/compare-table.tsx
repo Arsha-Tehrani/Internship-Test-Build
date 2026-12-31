@@ -91,7 +91,7 @@ function rowsFor(side: Side): Row[] {
     { label: "Strategy recommendation", cell: (deal) => <Recommendation deal={deal} /> },
     { label: "Days listed", cell: (deal) => deal.listing.daysListed },
     {
-      label: "To verify",
+      label: `To verify · ${text.name.toLowerCase()}`,
       cell: (deal) => {
         const flags = flagsFor(deal, side);
         if (flags.length === 0) return <span className="font-normal">Nothing</span>;

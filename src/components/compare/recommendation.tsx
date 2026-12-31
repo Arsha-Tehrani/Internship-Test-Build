@@ -1,5 +1,5 @@
 import { ChevronDown } from "lucide-react";
-import { formatMoney, formatPercent, recommend, type RankedDeal } from "@/lib/deal";
+import { formatMoney, formatPercent, preferenceText, recommend, type RankedDeal } from "@/lib/deal";
 
 export function priceDifference({ listing, resolved }: RankedDeal) {
   const asking = listing.listPrice;
@@ -13,9 +13,9 @@ export function priceDifference({ listing, resolved }: RankedDeal) {
 export function Recommendation({ deal }: { deal: RankedDeal }) {
   const { flip, rental } = deal.result;
   const { label, reason, realizableEquity, holdReturn, alternativeReturn, difference } = recommend(deal);
-  const title = label === "Rental" || label === "Flip" ? `${label} preferred` : label;
+  const title = preferenceText(label);
   const figures = [
-    ["After-repair value (ARV)", formatMoney(deal.resolved.inputs.resaleValue)],
+    ["Resale value (ARV)", formatMoney(deal.resolved.inputs.resaleValue)],
     ["Estimated selling costs", formatMoney(flip?.sellingCosts)],
     ["Net sale proceeds", formatMoney(realizableEquity)],
     ["Annual rental profit", formatMoney(rental?.profit)],
