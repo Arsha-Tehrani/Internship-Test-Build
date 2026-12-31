@@ -32,6 +32,10 @@
   --color-check-soft: var(--check-soft);
   --color-changed: var(--changed);
   --color-changed-soft: var(--changed-soft);
+  /* The groove and the picked part of a Both / Flip / Rental switch, and what dims the page behind a panel. */
+  --color-track: var(--track);
+  --color-picked: var(--picked);
+  --color-overlay: var(--overlay);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -39,7 +43,7 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* Light only: high contrast is easier to read outside. */
+/* Light is the default: high contrast is easier to read outside. */
 :root {
   color-scheme: light;
   --background: #f7f8fa;
@@ -63,12 +67,40 @@
   --check-soft: #fff4dc;
   --changed: #44526b;
   --changed-soft: #eaeef5;
+  --track: #e3e8ef;
+  --picked: #ffffff;
+  --overlay: #10213a;
   /* The two lines on the score chart. Checked for color blindness and contrast. */
   --chart-flip: #315efb;
   --chart-rental: #c2268a;
   --radius: 0.625rem;
   /* Height of the sticky site header. */
   --header: 3rem;
+}
+.dark {
+  color-scheme: dark;
+  --background: #0d1420;
+  --foreground: #e6ebf3;
+  --card: #151e2d;
+  --primary: #8aa4ff;
+  --primary-foreground: #0d1420;
+  --muted: #1f2a3c;
+  --muted-foreground: #a3b0c4;
+  --destructive: #ff8f8f;
+  --border: #2a374d;
+  --input: #6b7c98;
+  --ring: #8aa4ff;
+  --good: #5fd3a2;
+  --good-soft: #12352b;
+  --check: #f0b35a;
+  --check-soft: #35280f;
+  --changed: #b8c4d8;
+  --changed-soft: #243049;
+  --track: #0a101a;
+  --picked: #2b3850;
+  --overlay: #000000;
+  --chart-flip: #8aa4ff;
+  --chart-rental: #f078c4;
 }
 @media (width >= 48rem) {
   :root {
@@ -91,6 +123,45 @@
   h2,
   h3 {
     text-wrap: balance;
+  }
+}
+
+/* Everything that opens and closes. Browsers without these features open and close at once, as before. */
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    interpolate-size: allow-keywords;
+  }
+  details::details-content {
+    block-size: 0;
+    overflow-y: clip;
+    opacity: 0;
+    transition: block-size 220ms ease, opacity 220ms ease, content-visibility 220ms allow-discrete;
+  }
+  details[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
+  dialog,
+  dialog::backdrop {
+    opacity: 0;
+    transition: opacity 180ms ease, scale 180ms ease, overlay 180ms allow-discrete, display 180ms allow-discrete;
+  }
+  dialog {
+    scale: 0.96;
+  }
+  dialog[open],
+  dialog[open]::backdrop {
+    opacity: 1;
+    scale: 1;
+  }
+  @starting-style {
+    dialog[open],
+    dialog[open]::backdrop {
+      opacity: 0;
+    }
+    dialog[open] {
+      scale: 0.96;
+    }
   }
 }
 

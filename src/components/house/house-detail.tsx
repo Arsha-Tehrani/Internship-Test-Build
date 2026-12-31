@@ -14,11 +14,12 @@ import {
   FLIP_INPUTS, formatMoney, formatPercent, formatScore, HOUSE_FIELDS, HOUSE_ESTIMATE_KEYS,
   preferenceText, recommend, RENTAL_INPUTS, type HouseKey, type RankedDeal, type Side,
 } from "@/lib/deal";
+import { useLinger } from "@/lib/use-linger";
 import { cn } from "@/lib/utils";
 import { Analysis } from "./analysis";
 import { previewDraft, resetDraft, updateDraft, type Draft } from "./draft";
 import { Estimates, HouseField } from "./estimates";
-import { DataIssues, facts, FlagList } from "./flag-list";
+import { DataIssues, facts, FlagList, PendingNotice } from "./flag-list";
 import { OfferSection } from "./offer-section";
 import { CashSummary, SideComparison } from "./side-comparison";
 import { SummaryStrip } from "./summary-strip";
@@ -26,6 +27,8 @@ import { useLeaveGuard } from "./use-leave-guard";
 
 const tabs = ["Overview", "Analysis", "Assumptions"] as const;
 type Tab = typeof tabs[number];
+/** The animation starts over whenever a panel stops being hidden. */
+const PANEL = "motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-200";
 
 export function HouseDetail({ id }: { id: string }) {
   const { deals } = useDeals();
@@ -54,6 +57,9 @@ function Property({ applied }: { applied: RankedDeal }) {
   const dirty = !!(invalid.length || Object.keys(draft).length);
   const canApply = valid && !invalid.length;
   const guard = useLeaveGuard(dirty);
+  // Both boxes stay a moment after closing, to fade out.
+  const shownEditor = useLinger(editing);
+  const shownPrompt = useLinger(guard.confirming || null);
   const { origin } = guard;
   const { listing, result, rank } = deal;
   const toolbar = useRef<HTMLDivElement>(null);
@@ -140,7 +146,9 @@ function Property({ applied }: { applied: RankedDeal }) {
       </header>
       <div ref={toolbar} className="sticky top-(--header) z-[6] -mx-4 mb-3 border-y bg-card px-4 sm:mx-0 sm:rounded-xl sm:border">
         <div className="flex items-center justify-between gap-4">
-          <div role="tablist" aria-label="Property details" className="flex w-full sm:w-auto">
+          <div role="tablist" aria-label="Property details" className="relative flex w-full sm:w-auto">
+            <span aria-hidden className="absolute bottom-0 left-0 h-0.5 w-1/3 bg-primary motion-safe:transition-transform motion-safe:duration-200"
+              style={{ transform: `translateX(${tabs.indexOf(tab) * 100}%)` }} />
             {tabs.map((name, index) => (
               <button type="button" role="tab" id={"tab-" + name} key={name} aria-selected={tab === name}
                 aria-controls={"panel-" + name} tabIndex={tab === name ? 0 : -1}
@@ -152,7 +160,7 @@ function Property({ applied }: { applied: RankedDeal }) {
                   select(tabs[next]);
                   document.getElementById("tab-" + tabs[next])?.focus({ preventScroll: true });
                 }}
-                className="h-11 flex-1 cursor-pointer px-2 text-sm font-medium text-muted-foreground transition-colors hover:text-primary aria-selected:text-primary aria-selected:shadow-[inset_0_-2px_0_var(--primary)] sm:px-5">
+                className="h-11 flex-1 basis-0 cursor-pointer px-2 text-sm font-medium text-muted-foreground transition-colors hover:text-primary aria-selected:text-primary sm:w-32 sm:flex-none">
                 {name}
               </button>
             ))}
@@ -161,18 +169,18 @@ function Property({ applied }: { applied: RankedDeal }) {
         </div>
         {tab === "Assumptions" && strip}
       </div>
-      <div id="panel-Overview" role="tabpanel" aria-labelledby="tab-Overview" hidden={tab !== "Overview"}>
+      <div id="panel-Overview" role="tabpanel" aria-labelledby="tab-Overview" className={PANEL} hidden={tab !== "Overview"}>
         {tab === "Overview" && <Overview deal={deal} edit={edit} />}
       </div>
-      <div id="panel-Analysis" role="tabpanel" aria-labelledby="tab-Analysis" hidden={tab !== "Analysis"}>
+      <div id="panel-Analysis" role="tabpanel" aria-labelledby="tab-Analysis" className={PANEL} hidden={tab !== "Analysis"}>
         {tab === "Analysis" && <Analysis deal={deal} onEdit={edit} />}
       </div>
-      <div id="panel-Assumptions" role="tabpanel" aria-labelledby="tab-Assumptions" hidden={tab !== "Assumptions"}>
-        {(tab === "Assumptions" || invalid.some((key) => key !== editing)) &&
-          <Estimates editing={editing} {...fields} reset={() => replaceDraft(resetDraft(applied))} invalid={!!invalid.length} />}
+      <div id="panel-Assumptions" role="tabpanel" aria-labelledby="tab-Assumptions" className={PANEL} hidden={tab !== "Assumptions"}>
+        {(tab === "Assumptions" || invalid.some((key) => key !== shownEditor)) &&
+          <Estimates editing={shownEditor} {...fields} reset={() => replaceDraft(resetDraft(applied))} invalid={!!invalid.length} />}
       </div>
       {dirty && !guard.confirming && !editing && (
-        <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-[8] border-t bg-card shadow-lg md:bottom-0">
+        <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-[8] border-t bg-card shadow-lg motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-4 motion-safe:duration-200 md:bottom-0">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-1 px-4 py-2">
             <span role="status" className={cn("text-sm font-medium", !canApply && "text-destructive")}>
               {canApply ? "Unsaved changes · Preview only" : "Check the highlighted fields in Assumptions"}
@@ -181,18 +189,18 @@ function Property({ applied }: { applied: RankedDeal }) {
           </div>
         </div>
       )}
-      {editing && (
-        <Modal title="Edit assumption" close={closeEditor}>
+      {shownEditor && (
+        <Modal title="Edit assumption" open={editing !== null} close={closeEditor}>
           {strip}
-          <HouseField {...fields} houseKey={editing} />
+          <HouseField {...fields} houseKey={shownEditor} />
           <div className="mt-2 flex items-center justify-between gap-3">
             <span className="text-sm text-muted-foreground">Preview only. Apply changes to save.</span>
-            <Button onClick={closeEditor}>{invalid.includes(editing) ? "Cancel" : "Done"}</Button>
+            <Button onClick={closeEditor}>{invalid.includes(shownEditor) ? "Cancel" : "Done"}</Button>
           </div>
         </Modal>
       )}
-      {guard.confirming && (
-        <Modal title="Unsaved changes" close={guard.stay}>
+      {shownPrompt && (
+        <Modal title="Unsaved changes" open={guard.confirming} close={guard.stay}>
           <p className="my-4 text-sm">{canApply ? "Apply these changes to " + listing.address + " before leaving?" : "Correct the invalid fields in Assumptions before applying."}</p>
           {actions}
           <Button className="mt-2 w-full" variant="ghost" onClick={guard.stay}>Continue editing</Button>
@@ -202,9 +210,10 @@ function Property({ applied }: { applied: RankedDeal }) {
   );
 }
 
-function Modal({ title, close, children }: { title: string; close(): void; children: React.ReactNode }) {
+function Modal({ title, open, close, children }: { title: string; open: boolean; close(): void; children: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
+    if (!open) return;
     const dialog = ref.current!;
     const trigger = document.activeElement;
     dialog.showModal();
@@ -213,10 +222,10 @@ function Modal({ title, close, children }: { title: string; close(): void; child
       dialog.close();
       if (trigger instanceof HTMLElement) trigger.focus({ preventScroll: true });
     };
-  }, []);
+  }, [open]);
   return (
-    <dialog ref={ref} aria-labelledby="dialog-title" onCancel={(event) => { event.preventDefault(); close(); }}
-      className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-md overscroll-contain rounded-xl bg-card p-4 text-foreground shadow-xl backdrop:bg-foreground/40">
+    <dialog ref={ref} inert={!open} aria-hidden={!open || undefined} aria-labelledby="dialog-title" onCancel={(event) => { event.preventDefault(); close(); }}
+      className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-md overscroll-contain rounded-xl bg-card p-4 text-foreground shadow-xl backdrop:bg-overlay/40">
       <h2 tabIndex={-1} id="dialog-title" className="mb-2 font-semibold outline-none">{title}</h2>
       {children}
     </dialog>
@@ -229,8 +238,9 @@ function Overview({ deal, edit }: { deal: RankedDeal; edit(key: HouseKey): void 
   const asking = listing.listPrice;
   const delta = asking !== null && inputs.price !== null ? inputs.price - asking : null;
   return (
-    <div className="grid items-start gap-3 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200 lg:grid-cols-[1.45fr_1fr]">
+    <div className="grid items-start gap-3 lg:grid-cols-[1.45fr_1fr]">
       <div className="space-y-3">
+        <PendingNotice listing={listing} />
         <DataIssues issues={deal.dataIssues} onEdit={edit} />
         <section className="rounded-xl border bg-card p-4 sm:p-5">
           <p className="text-sm text-muted-foreground">{[...facts(listing), listing.daysListed + (listing.daysListed === 1 ? " day listed" : " days listed")].join(" · ")}</p>

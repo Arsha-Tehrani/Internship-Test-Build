@@ -6,6 +6,7 @@ import { ReloadButton } from "./reload-button";
 import { SaveStatus } from "./save-status";
 import { SiteNav } from "./site-nav";
 import { Message } from "./states";
+import { ThemeToggle } from "./theme";
 
 async function load(): Promise<Data | null> {
   try {
@@ -36,8 +37,9 @@ export async function AppData({ brand, children }: { brand: React.ReactNode; chi
       <div className="sticky top-0 z-10 border-b bg-card">
         <div className="mx-auto flex h-(--header) max-w-6xl items-center gap-4 px-4">
           {brand}
-          <div className="ml-auto md:order-last md:ml-0">
+          <div className="-mr-2 ml-auto flex items-center gap-2 md:order-last md:ml-0">
             <SaveStatus />
+            <ThemeToggle />
           </div>
           <div className="md:ml-auto">
             <SiteNav />

@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { AdjustedBadge, LabelBadge, PendingBadge, Rate, VerifyBadge } from "@/components/app/badges";
+import { PendingLine } from "@/components/house/flag-list";
 import { Profit } from "@/components/app/profit";
 import { ShortlistButton } from "@/components/app/shortlist-button";
 import { SIDE_TEXT } from "@/components/app/side-text";
@@ -82,6 +83,7 @@ export function DealRow({ deal, strategy, onPreview }: { deal: RankedDeal; strat
       {dataIssues.length > 0 && (
         <p className="col-start-2 col-end-5 text-sm font-medium text-check xl:col-end-10">{dataIssues.map(({ title }) => title).join(" · ")}</p>
       )}
+      {pending && <p className="col-start-2 col-end-5 xl:col-end-10"><PendingLine /></p>}
       {near && (
         <p className="col-start-2 col-end-5 xl:col-end-10">
           <NearMiss offer={near} />

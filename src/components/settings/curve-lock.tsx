@@ -54,7 +54,7 @@ export function CurveLock({ locked, onChange }: { locked: boolean; onChange(lock
 
       <AlertDialog.Root open={asking} onOpenChange={setAsking}>
         <AlertDialog.Portal>
-          <AlertDialog.Backdrop className="fixed inset-0 z-30 bg-foreground/40 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 supports-[-webkit-touch-callout:none]:absolute supports-[-webkit-touch-callout:none]:min-h-dvh" />
+          <AlertDialog.Backdrop className="fixed inset-0 z-30 bg-overlay/40 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 supports-[-webkit-touch-callout:none]:absolute supports-[-webkit-touch-callout:none]:min-h-dvh" />
           <AlertDialog.Popup className="fixed top-1/2 left-1/2 z-40 w-96 max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-card p-5 shadow-2xl outline-none transition-[scale,opacity] duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
             <span aria-hidden className="mb-3 flex size-10 items-center justify-center rounded-full bg-check-soft text-check">
               <LockOpen className="size-5" />

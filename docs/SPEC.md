@@ -8,6 +8,7 @@ Maya reviews about 40 listings a week. She has ten minutes to narrow them to thr
 
 - Count qualified listings against available listings in the current selection. Pending listings are separate. Verification flags can overlap these categories.
 - Show up to three available qualifying picks. If fewer qualify, label the closest alternatives separately. State when none qualify. Exclude pending and unscorable listings from picks.
+- Explain "Pending" wherever a pending listing appears. It usually means the seller has accepted an offer and the sale has not closed. The data gives no reason or closing date, so the app says so and names the listing source to check with.
 - Show remaining listings once, grouped by qualification, pending status and missing data. Sorting stays within groups. Profit and return sorts require a single strategy because a project and a year cover different periods.
 - Filter by city, price range, bedrooms, property type and available cash. A $170,000 limit allows a $160,000 rental but excludes a $180,000 flip on the same property. Compare required cash in whole dollars including repairs and applicable costs. An exact match fits.
 - Open a quick preview to check both strategies and warnings. The list URL carries filters, mode and sorting for the return trip.
@@ -23,6 +24,11 @@ On `/house/[id]`, **Overview** summarizes listing facts, recommendation, require
 3. **Unsaved changes** preview results for this property across tabs. Clearing a field while typing does not mean zero. Validate the complete draft before applying it. Leaving with changes pending calls for a choice to apply, discard or continue editing. Browser refresh can use a native leave warning.
 
 **Discard changes** restores the applied values. A field reset previews removal of just that override. **Reset property** previews removal of all property overrides, retaining Settings and shortlist membership. **Apply changes** commits the draft together, recalculates dependent views and queues persistence. A failed write needs retry before the server copy is current.
+
+## Appearance
+
+- Light by default. A button in the header turns on dark mode, and this browser remembers it.
+- Tabs, sections, pop-ups and the strategy switch change over about 200 ms. Nothing moves when the device asks for reduced motion.
 
 ## Settings and inheritance
 

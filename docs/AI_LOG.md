@@ -20,7 +20,7 @@ A later review found a mistake that every test had missed. Deleting a $27,000 re
 
 An independent Python answer key checks calculations for 30 supplied and 300 synthetic listings. For 754 Mesquite Dr, a $360,000 resale less 7.5% selling costs leaves $333,000. Dividing $26,201.20 annual rental profit by those proceeds and adding 3% gives a 10.87% hold return. That falls within two percentage points of the 10% alternative.
 
-The final local run passed 696 unit and integration tests plus 536 browser cases. Another 35 browser cases were skipped for platform-specific reasons. Tests include a vertical swipe across a slider, delayed saves followed by reset, and comparing applied changes after refresh.
+The final local run passed 696 unit and integration tests plus 549 browser cases. Another 36 browser cases were skipped for platform-specific reasons. Tests include a vertical swipe across a slider, delayed saves followed by reset, and comparing applied changes after refresh.
 
 ## What I did without AI
 

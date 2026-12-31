@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { AdjustedBadge, LabelBadge, PendingBadge, Rate, VerifyBadge } from "@/components/app/badges";
+import { PendingLine } from "@/components/house/flag-list";
 import { CompareBar } from "@/components/app/compare-bar";
 import { useDeals } from "@/components/app/deals-provider";
 import { Profit } from "@/components/app/profit";
@@ -131,6 +132,7 @@ function SavedHouse({ deal, canCompare, picked, full, refused, onToggle, onRemov
             <VerifyBadge flags={flags} />
             {resolved.adjusted && <AdjustedBadge />}
           </div>
+          {listing.status === "Pending" && <p className="mt-1"><PendingLine /></p>}
         </div>
         <dl className="grid grid-cols-2 gap-3 md:pt-2">
           <div>
