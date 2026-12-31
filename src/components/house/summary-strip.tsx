@@ -21,7 +21,7 @@ export function SummaryStrip({ deal, side, onSide }: { deal: Deal; side: Side; o
             <Profit value={result.profit} short />
           </Figure>
           <Figure label={side === "flip" ? "ROI" : "ROI / yr"}>
-            <Rate value={result.return} qualified={result.qualified} className="max-sm:[&_svg]:hidden" />
+            <Rate value={result.return} qualified={deal.dataIssues.length ? null : result.qualified} className="max-sm:[&_svg]:hidden" />
           </Figure>
           <Figure label="Cash">{formatMoneyShort(result.cashIn)}</Figure>
         </dl>

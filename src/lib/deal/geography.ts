@@ -1,6 +1,7 @@
 import { SETTING_FIELDS, STATE_NAMES } from "./defaults";
 import { STATES } from "./types";
 import type { Listing, StateCostKey } from "./types";
+import { stateOfZip } from "./zip";
 
 interface Region {
   area: string;
@@ -77,7 +78,7 @@ function normalize(value: string | undefined) {
   return value?.trim().replace(/\s+/g, " ").toUpperCase() ?? "";
 }
 
-// Accept a final state field or a postal suffix. Never search arbitrary street or city words.
+// Accept the state field, or a state in the address that nothing contradicts. Never search arbitrary street or city words.
 export function stateFor(listing: Listing): string | null {
   const structured = aliases.get(normalize(listing.state));
   if (structured) return structured;
@@ -88,13 +89,16 @@ export function stateFor(listing: Listing): string | null {
   const city = normalize(listing.city);
   if (city && last === city && !withoutZip.slice(0, -last.length).includes(city)) return null;
   if (withoutZip === address) {
-    return address.includes(",") ? aliases.get(last) ?? null : null;
+    // Without a ZIP code to confirm it, "100 Peachtree St, NE" could be a street direction. "Street, City, NE" can't.
+    return address.split(",").length > 2 ? aliases.get(last) ?? null : null;
   }
+  const byZip = stateOfZip(address.slice(withoutZip.length).replace(/^[ ,]+/, ""));
   // Longest first so West Virginia never resolves to Virginia.
   const words = last.split(" ");
   for (let count = Math.min(3, words.length); count > 0; count--) {
     const code = aliases.get(words.slice(-count).join(" "));
-    if (code) return code;
+    // "6302 Maple Ct 76114" ends in CT, but that ZIP code is in Texas.
+    if (code) return code === byZip ? code : null;
   }
   return null;
 }

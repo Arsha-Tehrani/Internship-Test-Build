@@ -5,5 +5,5 @@ export const LABEL_TEXT: Record<DealLabel, string> = {
   flip: "Qualifies as a flip",
   rental: "Qualifies as a rental",
   neither: "Below minimum",
-  "needs-data": "Needs data",
+  "needs-data": "Verify data",
 };

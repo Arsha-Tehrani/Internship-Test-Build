@@ -152,7 +152,7 @@ function SavedHouse({ deal, canCompare, picked, full, refused, onToggle, onRemov
                     <>
                       <Profit value={found.profit} />
                       <span className="text-xs font-normal text-muted-foreground">{SIDE_TEXT[side].per}</span>
-                      <Rate value={found.return} qualified={found.qualified} className="mt-0.5 flex text-sm font-medium" />
+                      <Rate value={found.return} qualified={deal.dataIssues.length ? null : found.qualified} className="mt-0.5 flex text-sm font-medium" />
                     </>
                   ) : (
                     "Needs data"

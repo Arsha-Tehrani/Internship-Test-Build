@@ -9,6 +9,7 @@ function strategyStatus(deal: ComparisonDeal, side: Side) {
   if (deal.overCash?.includes(side)) return "Over cash limit";
   const outcome = deal.result[side];
   if (outcome?.return == null) return "Needs data";
+  if (deal.dataIssues.length > 0) return "Not confirmed";
   return outcome.qualified ? "Qualified" : "Below minimum";
 }
 
@@ -25,7 +26,7 @@ export function SideComparison({ deal, className }: { deal: ComparisonDeal; clas
           <section key={side} className="min-w-0 border-t pt-3 tabular-nums [overflow-wrap:anywhere]">
             <div className="flex flex-wrap items-baseline justify-between gap-x-2">
               <h3 className="font-semibold">{flip ? "Flip" : "Rental"}</h3>
-              {outcome?.return != null && <span className={cn("text-sm font-medium", outcome.qualified && !overCash ? "text-good" : "text-muted-foreground")}>
+              {outcome?.return != null && <span className={cn("text-sm font-medium", outcome.qualified && !overCash && !deal.dataIssues.length ? "text-good" : "text-muted-foreground")}>
                 {strategyStatus(deal, side)}
               </span>}
             </div>

@@ -44,7 +44,7 @@ function rowsFor(side: Side): Row[] {
       label: side === "flip" ? "Return on investment · flip project" : "Return a year · rental",
       cell: (deal) => {
         const result = deal.result[side];
-        return <Rate value={result?.return ?? null} qualified={result?.qualified ?? false} />;
+        return <Rate value={result?.return ?? null} qualified={deal.dataIssues.length ? null : result?.qualified ?? false} />;
       },
       best: { of: (deal) => deal.result[side]?.return ?? null, prefer: "high" },
     },
@@ -54,7 +54,7 @@ function rowsFor(side: Side): Row[] {
         const result = deal.result[side];
         const minimum = deal.resolved.inputs[side === "flip" ? "flipTarget" : "rentalTarget"];
         if (!result || result.return === null || minimum === null) return "Needs data";
-        return <span className="text-sm font-medium">{result.qualified ? "Qualified" : "Below"}<Small>{formatGap(result.return, minimum, result.qualified).replace(/(?<!percentage )points/, "percentage points")}</Small></span>;
+        return <span className="text-sm font-medium">{deal.dataIssues.length ? "Not confirmed" : result.qualified ? "Qualified" : "Below"}<Small>{formatGap(result.return, minimum, result.qualified).replace(/(?<!percentage )points/, "percentage points")}</Small></span>;
       },
     },
     { label: `Cash needed · ${text.name.toLowerCase()}`, cell: (deal) => money(deal.result[side]?.cashIn), best: { of: (deal) => deal.result[side]?.cashIn ?? null, prefer: "low" } },
@@ -93,7 +93,7 @@ function rowsFor(side: Side): Row[] {
     {
       label: `To verify · ${text.name.toLowerCase()}`,
       cell: (deal) => {
-        const flags = flagsFor(deal, side);
+        const flags = [...deal.dataIssues.map(({ title }) => ({ id: title, title })), ...flagsFor(deal, side)];
         if (flags.length === 0) return <span className="font-normal">Nothing</span>;
         return (
           <ul className="space-y-1 text-xs font-medium text-check sm:text-sm">
@@ -140,7 +140,7 @@ export function CompareTable({ deals, side }: { deals: RankedDeal[]; side: Side 
         </thead>
         <tbody role="rowgroup" className="block md:table-row-group">
           {rowsFor(side).map(({ label, note, cell, best }) => {
-            const strongest = best ? bestOf(deals.map(best.of), best.prefer) : [];
+            const strongest = best ? bestOf(deals.map((deal) => (deal.dataIssues.length ? null : best.of(deal))), best.prefer) : [];
             return (
               <tr key={label} role="row" className={cn(row, "group border-b py-2.5 last:border-b-0 md:py-0")}>
                 <th role="rowheader" scope="row" className="col-span-full px-3 pb-0.5 text-left text-xs font-medium text-muted-foreground md:border-b md:px-4 md:py-2.5 md:align-top md:text-sm md:group-last:border-b-0">

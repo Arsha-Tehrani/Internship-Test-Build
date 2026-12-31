@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 import { Analysis } from "./analysis";
 import { previewDraft, resetDraft, updateDraft, type Draft } from "./draft";
 import { Estimates, HouseField } from "./estimates";
-import { facts, FlagList } from "./flag-list";
+import { DataIssues, facts, FlagList } from "./flag-list";
 import { OfferSection } from "./offer-section";
 import { CashSummary, SideComparison } from "./side-comparison";
 import { SummaryStrip } from "./summary-strip";
@@ -127,7 +127,7 @@ function Property({ applied }: { applied: RankedDeal }) {
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
             {listing.status === "Pending" ? <PendingBadge /> : <span>{listing.status}</span>}
             {maxCash !== null && <span>Cash limit {formatMoney(maxCash)}</span>}
-            {deal.overCash.length === 0 ? <LabelBadge label={result.label} /> :
+            {deal.dataIssues.length > 0 || deal.overCash.length === 0 ? <LabelBadge label={result.label} /> :
               deal.side ? <LabelBadge label={deal.qualified ? deal.side : "neither"} /> :
               <span>{preferenceText(recommend(deal).label)}</span>}
             {deal.resolved.adjusted && <AdjustedBadge />}
@@ -231,6 +231,7 @@ function Overview({ deal, edit }: { deal: RankedDeal; edit(key: HouseKey): void 
   return (
     <div className="grid items-start gap-3 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200 lg:grid-cols-[1.45fr_1fr]">
       <div className="space-y-3">
+        <DataIssues issues={deal.dataIssues} onEdit={edit} />
         <section className="rounded-xl border bg-card p-4 sm:p-5">
           <p className="text-sm text-muted-foreground">{[...facts(listing), listing.daysListed + (listing.daysListed === 1 ? " day listed" : " days listed")].join(" · ")}</p>
           <div className="mt-3 flex flex-wrap gap-x-3 gap-y-2 sm:gap-x-8">

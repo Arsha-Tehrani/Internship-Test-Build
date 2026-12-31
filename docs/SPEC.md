@@ -27,7 +27,7 @@ On `/house/[id]`, **Overview** summarizes listing facts, recommendation, require
 ## Settings and inheritance
 
 - Listing estimates inherit the supplied asking price, after-repair value, repairs and monthly rent. Other editable costs inherit visitor Settings over model defaults. An explicit property override wins for its field.
-- For tax and insurance, resolve a recognized state name or code, then a recognizable address suffix if necessary. A city name alone is insufficient. Use the property override, then an applicable visitor state setting, then the state estimate. Missing estimates require input. See [geographic coverage and sources](GEOGRAPHY.md) for Redfin effective rates (2024) and Insurance.com annual premiums (2026).
+- For tax and insurance, resolve a recognized state name or code, then a state in the address if its ZIP code agrees. A city name alone is insufficient. Use the property override, then an applicable visitor state setting, then the state estimate. Missing estimates require input. See [geographic coverage and sources](GEOGRAPHY.md) for Redfin effective rates (2024) and Insurance.com annual premiums (2026).
 - Settings (`/settings`) controls minimums, costs, recommendation assumptions, scoring curves, backup weight, warnings and market benchmarks. The curve lock protects the exponents from accidental edits. Restoring Settings defaults leaves property overrides and shortlist entries intact.
 - A random visitor ID in an HTTP-only cookie identifies saved changes. The server takes identity from the cookie. A reset can retain an empty timestamped record so an older save cannot reinstate cleared values.
 
@@ -102,6 +102,14 @@ A flag never changes a return, a score, the ranking or what qualifies. Each one 
 | Small for its bedrooms | under 300 sqft per bedroom |
 | Duplex with one bath | Duplex with fewer than 2 baths |
 
-If a value the math needs is missing or invalid, show "Needs data" for that side instead of a number. A house with neither side available goes to the bottom, unranked.
+If a value the math needs is missing or invalid, show "Needs data" for that side instead of a number.
+
+A house with missing or impossible data gets a **Verify data** tag that says what is wrong. It has no rank or house score, does not count as qualifying and cannot be a top pick, in any view. This covers:
+
+- An asking price, resale value, repair cost or rent that is missing, negative or outside the range the app accepts. A listed rent of $0 counts as missing.
+- A missing or unknown state, a missing or malformed ZIP code, or a state that the ZIP code contradicts.
+- A blank address or city, or impossible property facts such as 0 square feet or a build year in the future.
+
+Entering the missing value on the house clears the tag. For a location problem, that means entering both the property tax and the insurance. Property facts can only be corrected at the source. A value that is only unusual, such as a very high return, stays a warning and does not change the rank.
 
 Settings points out when a warning level is under the minimum, because then almost every house that qualifies gets the flag. It never changes the number for her.

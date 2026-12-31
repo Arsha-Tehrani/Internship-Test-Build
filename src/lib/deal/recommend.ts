@@ -36,6 +36,9 @@ export function recommend(deal: RankedDeal) {
     if (blocked(side)) return `${name} exceeds your cash limit.`;
     return missing(side) ? `${name} needs more data.` : `${name} falls below your minimum.`;
   };
+  if (deal.dataIssues.length > 0) {
+    return answer("Verify data", `${deal.dataIssues.map(({ title, detail }) => `${title}. ${detail}`).join(" ")} It stays unranked until this is fixed.`);
+  }
   const sell = eligible("flip");
   const rent = eligible("rental");
   if (!sell && !rent) {

@@ -11,7 +11,7 @@ These statewide estimates do not account for local assessments, exemptions, floo
 
 ## Resolution and calculations
 
-The resolver prefers the structured state code or full name. If missing or invalid, it checks a trailing address state field or postal suffix, including ZIP+4. City and ZIP alone do not select a state. The feed has no county field, and these tables have no verified city or ZIP estimates. Unknown locations require manual input because this dataset has no national fallback.
+The resolver prefers the structured state code or full name. If missing or invalid, it checks a trailing address state, including before a ZIP+4, and accepts it only when the ZIP code agrees. Without a ZIP code it needs the full "street, city, state" form. City and ZIP alone do not select a state. The feed has no county field, and these tables have no verified city or ZIP estimates. Unknown locations require manual input because this dataset has no national fallback.
 
 Each expense independently inherits the statewide estimate, then any applicable Settings change, then the property adjustment. Removing an adjustment restores the next applicable value. A zero adjustment remains in force.
 

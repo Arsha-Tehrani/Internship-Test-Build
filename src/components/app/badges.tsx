@@ -16,7 +16,8 @@ function Note({ icon: Icon, className, children }: { icon: typeof Check; classNa
 export function LabelBadge({ label }: { label: DealLabel }) {
   const qualifies = label === "both" || label === "flip" || label === "rental";
   return (
-    <Note icon={qualifies ? Check : Minus} className={cn("rounded-md px-2 py-0.5", qualifies ? "bg-good-soft text-good" : "bg-muted text-muted-foreground")}>
+    <Note icon={label === "needs-data" ? TriangleAlert : qualifies ? Check : Minus}
+      className={cn("rounded-md px-2 py-0.5", label === "needs-data" ? "bg-check-soft text-check" : qualifies ? "bg-good-soft text-good" : "bg-muted text-muted-foreground")}>
       {LABEL_TEXT[label]}
     </Note>
   );
@@ -33,14 +34,14 @@ export function GapNote({ result, minimum, minimumText }: { result: FlipResult |
   );
 }
 
-/** The return, marked as reaching the minimum or not. */
-export function Rate({ value, qualified, className }: { value: number | null; qualified: boolean; className?: string }) {
+/** The return, marked as reaching the minimum or not. null when the house has data to verify first. */
+export function Rate({ value, qualified, className }: { value: number | null; qualified: boolean | null; className?: string }) {
   if (value === null) return <span className={className}>Needs data</span>;
   return (
     <span className={cn("inline-flex items-baseline gap-1 tabular-nums", value < 0 ? "text-destructive" : qualified && "text-good", className)}>
       {qualified && <Check aria-hidden className="size-3.5 shrink-0 self-center" />}
       {formatPercent(value)}
-      <span className="sr-only">{qualified ? ", qualified" : ", below minimum"}</span>
+      <span className="sr-only">{qualified === null ? ", not confirmed" : qualified ? ", qualified" : ", below minimum"}</span>
     </span>
   );
 }

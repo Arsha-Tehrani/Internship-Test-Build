@@ -5,11 +5,13 @@ import { parseSeed } from "@/lib/seed-data";
 import properties from "../../data/properties.json";
 import { samples } from "../../data/samples/load";
 
-/** One value missing on each of three houses, as if the listing never had it. */
+/** One value missing on each of three houses, a rent that is impossible on another, and a state that its ZIP code contradicts. */
 const GAPS = `
   update listings set arv_estimate = null where id = 'P021';
   update listings set rent_estimate_monthly = null where id = 'P023';
   update listings set list_price = null where id = 'P004';
+  update listings set rent_estimate_monthly = -900 where id = 'P011';
+  update listings set state = 'NE' where id = 'P024';
 `;
 
 async function houses(rows: unknown = properties) {

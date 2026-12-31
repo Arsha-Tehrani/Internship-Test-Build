@@ -22,6 +22,7 @@ Maya has ten minutes to review about 40 listings each week, often on her phone. 
 ## Key decisions
 
 - **Qualification comes first.** Compare unrounded project ROI with 10% or annual rental cash-on-cash return with 8% by default. Either affordable strategy can qualify in Both mode.
+- **Bad data never ranks.** A house with a missing or impossible value is tagged Verify data, with the reason, and stays out of the ranking until it is fixed.
 - **Ranking rewards resilience.** Each strategy gets 80% of its normal score and 20% of its combined downside score. Both mode adds limited credit for an affordable backup.
 - **Selling versus holding is a separate choice.** When both qualify, compare annual net rent on realizable equity plus appreciation with the annual return from reinvesting sale proceeds.
 

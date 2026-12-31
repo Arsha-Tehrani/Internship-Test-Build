@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { AdjustedBadge, PendingBadge } from "@/components/app/badges";
 import { ShortlistButton } from "@/components/app/shortlist-button";
-import { facts, FlagList } from "@/components/house/flag-list";
+import { DataIssues, facts, FlagList } from "@/components/house/flag-list";
 import { SideComparison } from "@/components/house/side-comparison";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { equityYield, formatMoney, formatPercent, preferenceText, recommend, type RankedDeal } from "@/lib/deal";
@@ -58,7 +58,7 @@ export function HousePreview({ deal, onClose }: { deal: RankedDeal | null; onClo
 function Contents({ deal: shown }: { deal: RankedDeal }) {
   const { maxCash } = readState(useSearchParams());
   const deal = maxCash === null ? shown : rankForDetail(shown, [shown], maxCash);
-  const { listing, resolved, flags } = deal;
+  const { listing, resolved, flags, dataIssues } = deal;
   const rec = recommend(deal);
   return (
     <>
@@ -87,10 +87,13 @@ function Contents({ deal: shown }: { deal: RankedDeal }) {
             </p>
           )}
         </div>
+        <DataIssues issues={dataIssues} />
         <section className="rounded-lg bg-muted px-3 py-2.5 text-sm">
           {maxCash !== null && <p>Cash limit {formatMoney(maxCash)}</p>}
-          <h3 className="font-semibold">{preferenceText(rec.label)}</h3>
-          <p className="mt-1">{rec.reason}</p>
+          {dataIssues.length > 0 ? <p>No recommendation until the data is verified.</p> : <>
+            <h3 className="font-semibold">{preferenceText(rec.label)}</h3>
+            <p className="mt-1">{rec.reason}</p>
+          </>}
           <details>
             <summary className="cursor-pointer py-2 font-medium text-primary">How we compare holding and selling</summary>
             <dl className="space-y-1 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200">

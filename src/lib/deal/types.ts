@@ -145,6 +145,14 @@ export interface Flag {
   side: Side | null;
 }
 
+/** Something missing or impossible in the listing. It keeps the house unranked until it is fixed. */
+export interface DataIssue {
+  title: string;
+  detail: string;
+  /** The values she can enter on the house to fix it. Empty when only the listing source can. */
+  keys: HouseKey[];
+}
+
 export interface DealResult {
   /** null means "Needs data". */
   flip: FlipResult | null;
@@ -164,6 +172,7 @@ export interface Deal {
   resolved: ResolvedInputs;
   result: DealResult;
   flags: Flag[];
+  dataIssues: DataIssue[];
 }
 
 /** Which options count, and how much cash she has. */

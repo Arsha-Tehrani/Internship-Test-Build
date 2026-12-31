@@ -101,7 +101,7 @@ export function ScoreExplained({ deal }: { deal: RankedDeal }) {
   return (
     <div className="space-y-3 text-sm">
       <p>
-        {deal.rank == null ? "Unranked" : `Rank #${deal.rank}`} · {deal.qualified ? "Qualifies" : "Does not qualify"} in this view.
+        {deal.rank == null ? "Unranked" : `Rank #${deal.rank}`} · {deal.dataIssues.length > 0 ? "Verify the data first" : deal.qualified ? "Qualifies in this view" : "Does not qualify in this view"}.
         Qualifying properties come first, then higher scores. Your cash limit excludes unaffordable options.
       </p>
       <dl className="grid gap-x-10 md:grid-cols-2">
