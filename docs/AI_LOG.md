@@ -26,6 +26,8 @@ The final local run passed 696 unit and integration tests plus 549 browser cases
 
 The [idea history](IDEA_HISTORY.md) records the product direction, including mobile use, a top three and editable assumptions. The walkthrough exposed a suspicious return that required investigation. It did not prove what caused that particular adjustment. I would require independent checks of financial assumptions, return periods and the effect of a reset before relying on generated code.
 
+Essentially, research into better math formulas when I felt that what AI gave the first time was not enough. Human checks to emulate how users would behave and further research and optimization.
+
 ## Full history
 
 The linked prompts and [build notes](BUILD_NOTES.md) are partial records. Full interaction exports for the tools used must accompany the submission separately:
